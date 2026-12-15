@@ -1,6 +1,9 @@
-"""Выгрузка библиотеки пользователя MangaLib через публичный API сайта.
+"""Выгрузка библиотеки пользователя MangaLib и сестринских сайтов через публичный API.
 
 API неофициальный: это тот же JSON, который использует сам mangalib.org.
+У всей сети Lib один API и один аккаунт, сайт выбирается заголовком Site-Id,
+поэтому по одному id пользователя выгружаются закладки и с MangaLib,
+и с SlashLib (бывший YaoiLib), HentaiLib и RanobeLib.
 Логин не нужен, но 18+ и скрытые тайтлы без токена отдают 404.
 
 Пример:
@@ -21,7 +24,15 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 API_BASE = "https://api2.mangalib.me/api"
-SITE_ID = "1"  # 1 = MangaLib
+# Сайты сети Lib: Site-Id -> (короткое имя, адрес страницы тайтла).
+# AnimeLib (Site-Id 5) сюда не входит: у него свой формат закладок.
+SITES = {
+    1: ("mangalib", "https://mangalib.org/ru/manga"),
+    2: ("slashlib", "https://slashlib.me/ru/manga"),
+    3: ("ranobelib", "https://ranobelib.me/ru/book"),
+    4: ("hentailib", "https://hentailib.me/ru/manga"),
+}
+DEFAULT_SITES = (1, 2, 3, 4)
 USER_AGENT = "simmanga/0.1 (+https://github.com/ilsur-code/simmanga)"
 REQUEST_PAUSE = 0.35  # секунды между запросами, чтобы не нагружать сайт
 
@@ -51,10 +62,15 @@ class Title:
     year: str | None = None
     summary: str | None = None
     details_missing: bool = False
+    site: int = 1
+
+    @property
+    def source(self) -> str:
+        return SITES[self.site][0]
 
     @property
     def url(self) -> str:
-        return f"https://mangalib.org/ru/manga/{self.slug_url}"
+        return f"{SITES[self.site][1]}/{self.slug_url}"
 
 
 def parse_user_id(profile: str) -> int:
@@ -76,7 +92,9 @@ class MangaLibClient:
         if cache_dir:
             cache_dir.mkdir(parents=True, exist_ok=True)
 
-    def _get(self, path: str, params: list[tuple[str, str]] | None = None) -> dict:
+    def _get(
+        self, path: str, params: list[tuple[str, str]] | None = None, site: int = 1
+    ) -> dict:
         query = urllib.parse.urlencode(params or [])
         url = f"{API_BASE}/{path}" + (f"?{query}" if query else "")
         wait = self.pause - (time.monotonic() - self._last_request)
@@ -85,7 +103,7 @@ class MangaLibClient:
         request = urllib.request.Request(
             url,
             headers={
-                "Site-Id": SITE_ID,
+                "Site-Id": str(site),
                 "Accept": "application/json",
                 "User-Agent": USER_AGENT,
             },
@@ -96,7 +114,7 @@ class MangaLibClient:
         finally:
             self._last_request = time.monotonic()
 
-    def bookmarks(self, user_id: int, status: int) -> list[dict]:
+    def bookmarks(self, user_id: int, status: int, site: int = 1) -> list[dict]:
         """Все закладки пользователя с одним статусом, со всех страниц."""
         items: list[dict] = []
         page = 1
@@ -110,21 +128,24 @@ class MangaLibClient:
                     ("sort_by", "name"),
                     ("sort_type", "asc"),
                 ],
+                site=site,
             ).get("data", [])
             if not data:
                 return items
             items.extend(data)
             page += 1
 
-    def details(self, slug_url: str) -> dict | None:
+    def details(self, slug_url: str, site: int = 1) -> dict | None:
         """Карточка тайтла (жанры, теги, описание, оценка). None, если 404."""
-        cache_file = self.cache_dir / f"{slug_url}.json" if self.cache_dir else None
+        name = slug_url if site == 1 else f"{SITES[site][0]}_{slug_url}"
+        cache_file = self.cache_dir / f"{name}.json" if self.cache_dir else None
         if cache_file and cache_file.exists():
             return json.loads(cache_file.read_text(encoding="utf-8"))
         try:
             data = self._get(
                 f"manga/{urllib.parse.quote(slug_url)}",
                 [("fields[]", f) for f in DETAIL_FIELDS],
+                site=site,
             ).get("data")
         except urllib.error.HTTPError as error:
             if error.code == 404:
@@ -154,7 +175,7 @@ def _summary_text(summary: object) -> str | None:
     return "".join(parts).strip() or None
 
 
-def to_title(bookmark: dict, details: dict | None) -> Title:
+def to_title(bookmark: dict, details: dict | None, site: int = 1) -> Title:
     media = bookmark["media"]
     title = Title(
         slug_url=media["slug_url"],
@@ -163,6 +184,7 @@ def to_title(bookmark: dict, details: dict | None) -> Title:
         type=(media.get("type") or {}).get("label"),
         status=STATUSES.get(bookmark.get("status"), str(bookmark.get("status"))),
         cover=(media.get("cover") or {}).get("default"),
+        site=site,
     )
     if details is None:
         title.details_missing = True
@@ -176,14 +198,18 @@ def to_title(bookmark: dict, details: dict | None) -> Title:
     return title
 
 
-def fetch_library(user_id: int, client: MangaLibClient, log=print) -> list[Title]:
+def fetch_library(
+    user_id: int, client: MangaLibClient, log=print, sites=DEFAULT_SITES
+) -> list[Title]:
     titles: list[Title] = []
-    for status, name in STATUSES.items():
-        bookmarks = client.bookmarks(user_id, status)
-        log(f"{name}: {len(bookmarks)}")
-        for bookmark in bookmarks:
-            details = client.details(bookmark["media"]["slug_url"])
-            titles.append(to_title(bookmark, details))
+    for site in sites:
+        for status, name in STATUSES.items():
+            bookmarks = client.bookmarks(user_id, status, site)
+            if bookmarks:
+                log(f"{SITES[site][0]} {name}: {len(bookmarks)}")
+            for bookmark in bookmarks:
+                details = client.details(bookmark["media"]["slug_url"], site)
+                titles.append(to_title(bookmark, details, site))
     return titles
 
 
@@ -191,18 +217,28 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("profile", help="ссылка на профиль MangaLib или id пользователя")
     parser.add_argument("--out", type=Path, default=Path("data"), help="папка для результата")
+    parser.add_argument(
+        "--sites",
+        default=",".join(SITES[s][0] for s in DEFAULT_SITES),
+        help="какие сайты сети Lib выгружать, через запятую (по умолчанию все)",
+    )
     args = parser.parse_args(argv)
 
     from recs.profile import build_taste_profile, format_profile
 
     user_id = parse_user_id(args.profile)
     client = MangaLibClient(cache_dir=args.out / "cache" / "mangalib")
-    titles = fetch_library(user_id, client, log=lambda m: print(m, file=sys.stderr))
+    by_name = {name: site for site, (name, _) in SITES.items()}
+    try:
+        sites = [by_name[name.strip()] for name in args.sites.split(",") if name.strip()]
+    except KeyError as error:
+        parser.error(f"неизвестный сайт {error}, есть: {', '.join(by_name)}")
+    titles = fetch_library(user_id, client, log=lambda m: print(m, file=sys.stderr), sites=sites)
 
     args.out.mkdir(parents=True, exist_ok=True)
     library_file = args.out / f"mangalib_{user_id}_library.json"
     library_file.write_text(
-        json.dumps([asdict(t) | {"url": t.url} for t in titles], ensure_ascii=False, indent=1),
+        json.dumps([asdict(t) | {"source": t.source, "url": t.url} for t in titles], ensure_ascii=False, indent=1),
         encoding="utf-8",
     )
 
