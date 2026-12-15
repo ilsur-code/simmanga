@@ -22,7 +22,7 @@ python -m ingest.mangalib https://mangalib.org/ru/user/346151 --out data
 
 ## Другие сайты
 
-Кроме MangaLib, списки импортируются с Shikimori, AniList и MyAnimeList. Проще всего дать ссылки на профили, сайт определится по адресу:
+Кроме MangaLib, списки импортируются с Shikimori, AniList, MyAnimeList и Anixart. Проще всего дать ссылки на профили, сайт определится по адресу:
 
 ```bash
 python -m ingest https://mangalib.org/ru/user/346151 https://shikimori.one/Nick https://anilist.co/user/Nick
@@ -34,10 +34,15 @@ python -m ingest https://mangalib.org/ru/user/346151 https://shikimori.one/Nick 
 | Shikimori | аниме и манга, оценки, избранное, жанры и темы на русском | ничего, список открыт |
 | AniList | аниме и манга, оценки, избранное, жанры и теги | ничего, если список не скрыт |
 | MyAnimeList | аниме и манга, оценки, жанры | бесплатный Client ID с https://myanimelist.net/apiconfig в `MAL_CLIENT_ID` |
+| Anixart | только аниме: закладки по статусам, оценки 1–5, избранное; жанры, год и id MAL добираются с Shikimori | файл экспорта закладок из приложения (`.csv`): `python -m ingest Anixart_Bookmarks.csv` |
 
 Каждый импорт сохраняет `data/<сайт>_<ник>.json` в общем формате `ingest.common.Entry`: статус приведён к общему (`reading`, `watching`, `planned`, `completed`, `dropped`, `on_hold`), оценка пользователя к шкале 1–10, а `mal_id` помогает склеить один тайтл с разных сайтов (Shikimori использует id MyAnimeList, AniList отдаёт `idMal`). Жанры на Shikimori и MangaLib русские, на AniList и MAL английские: сопоставление жанров между сайтами ещё впереди.
 
 Закладки SlashLib без токена почти все отдают 404 на карточку тайтла, поэтому попадают без жанров и тегов, с пометкой `details_missing`. HentaiLib и RanobeLib отдают карточки без логина. AnimeLib пока не выгружается: закладки аниме там устроены иначе.
+
+У Anixart нет сайта, только приложение, поэтому основной способ — файл экспорта закладок. В нём только названия, статус, избранное и оценка, поэтому жанры, год, описание и id MyAnimeList подтягиваются с Shikimori поиском по названию: берётся только точное совпадение одного из названий (на списке из 718 тайтлов нашлось 679, около 95%; не нашлись в основном продолжения с пометками вида «ТВ-2»). Поиск кешируется в `data/cache/anixart_shikimori.json`, `--no-enrich` отключает его. Первый прогон на 700 тайтлах идёт около трёх минут.
+
+Запасной способ — по ссылке на профиль через API приложения (описание сообщества: https://github.com/theDesConnet/AnixartApiDocs); он не проверен на живом сервере.
 
 ## Как это работает
 
