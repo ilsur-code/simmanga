@@ -30,6 +30,8 @@ METHODS = {
     "Только теги": {"tags": 1.0},
     "Только «Похожие»": {"graph": 1.0},
     "Итоговый подбор": WEIGHTS,
+    "Итоговый без «формы» (тип, онгоинг, год)": {**WEIGHTS, "use_form": False},
+    "Итоговый, свежее важнее (полураспад 3 года)": {**WEIGHTS, "half_life": 3.0},
 }
 TOP_K = (10, 50, 100)
 
@@ -60,7 +62,10 @@ def evaluate(library: list, catalog: dict, methods=METHODS, k: int = 5, seed: in
         totals["pos"] += len(hp)
         totals["neg"] += len(hn)
         for name, weights in methods.items():
-            model = Recommender(train, catalog, weights=weights)
+            weights = dict(weights)
+            half_life = weights.pop("half_life", None)
+            use_form = weights.pop("use_form", True)
+            model = Recommender(train, catalog, weights=weights, half_life=half_life, use_form=use_form)
             pool = model.candidates()
             if name == next(iter(methods)):
                 totals["pool"] += len(pool)
@@ -101,15 +106,17 @@ def format_report(report: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from recs.library import load_library
+    from recs.library import apply_feedback, load_library
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("library", type=Path)
     parser.add_argument("--catalog", type=Path, default=Path("data/catalog.json"))
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--feedback", type=Path, help="твои оценки и причины броска (json)")
     args = parser.parse_args(argv)
     catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
-    report = evaluate(load_library(args.library), catalog, seed=args.seed)
+    library = apply_feedback(load_library(args.library), args.feedback)
+    report = evaluate(library, catalog, seed=args.seed)
     print(format_report(report))
     return 0
 

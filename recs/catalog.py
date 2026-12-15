@@ -143,13 +143,14 @@ def build_catalog(library_slugs: list[str], client: MangaLibClient, log=print) -
 
 
 def main(argv: list[str] | None = None) -> int:
-    from recs.library import load_library
+    from recs.library import apply_feedback, load_library
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("library", type=Path, help="выгрузка библиотеки MangaLib (json)")
     parser.add_argument("--out", type=Path, default=Path("data"))
+    parser.add_argument("--feedback", type=Path, help="твои оценки и ответы на рекомендации (json)")
     args = parser.parse_args(argv)
-    library = load_library(args.library)
+    library = apply_feedback(load_library(args.library), args.feedback)
     client = MangaLibClient(cache_dir=args.out / "cache" / "mangalib")
     catalog = build_catalog([t.slug_url for t in library], client, log=lambda m: print(m, file=sys.stderr))
     out = args.out / "catalog.json"

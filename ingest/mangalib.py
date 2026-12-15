@@ -76,6 +76,9 @@ class Title:
     details_missing: bool = False
     site: int = 1
     folder: str | None = None  # название папки закладок, если она своя
+    added_at: str | None = None  # когда тайтл попал в закладки
+    updated_at: str | None = None  # когда закладку последний раз меняли (смена статуса, глава)
+    user_rating: int | None = None  # твоя оценка тайтла на сайте, 1–10, если ставил
 
     @property
     def source(self) -> str:
@@ -207,6 +210,16 @@ def _summary_text(summary: object) -> str | None:
     return "".join(parts).strip() or None
 
 
+def _user_rating(rating: object) -> int | None:
+    """Оценка из закладки: число или {"rating": N}, а без оценки None."""
+    if isinstance(rating, dict):
+        rating = rating.get("rating") or rating.get("value")
+    try:
+        return int(rating) if rating else None
+    except (TypeError, ValueError):
+        return None
+
+
 def folder_status(folder: dict) -> str:
     if folder["id"] in STATUSES:
         return STATUSES[folder["id"]]
@@ -223,6 +236,9 @@ def to_title(bookmark: dict, details: dict | None, site: int = 1, folder: dict |
         status=STATUSES.get(bookmark.get("status"), str(bookmark.get("status"))),
         cover=(media.get("cover") or {}).get("default"),
         site=site,
+        added_at=bookmark.get("created_at"),
+        updated_at=bookmark.get("updated_at"),
+        user_rating=_user_rating(bookmark.get("rating")),
     )
     if folder is not None:
         title.status = folder_status(folder)

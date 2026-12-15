@@ -20,6 +20,7 @@ import json
 import math
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
@@ -32,6 +33,42 @@ WEIGHTS = {"tags": 1.0, "graph": 0.35, "popularity": 0.2, "quality": 0.0}
 DROP_PENALTY = 1.0  # насколько сильно теги брошенного тянут оценку вниз
 GRAPH_DROP_PENALTY = 1.0  # то же для ссылок «Похожие» из брошенного
 RATING_PRIOR_VOTES = 500  # голосов, после которых оценке сайта можно верить
+
+# Сила сигнала от тайтла библиотеки. Шедевр тянет подбор вдвое сильнее обычного «прочитано»,
+# а «так себе» почти не тянет. Брошенное «не зацепило с начала» это полноценный минус,
+# «сначала нравилось, потом испортилось» слабый минус (завязка-то зашла), «просто забил» не считается.
+SCORE_WEIGHT = {"masterpiece": 2.0, "ok": 1.0, "meh": 0.3}
+DROP_WEIGHT = {"never_hooked": 1.0, "got_worse": 0.3, "lost_interest": 0.0}
+RECENCY_HALF_LIFE = None  # лет; None значит без поправки на давность (см. recs.evaluate)
+RECENCY_FLOOR = 0.3
+
+
+def rating_weight(rating: int) -> float:
+    """Твоя оценка 1–10 на сайте в силу сигнала, если своей метки нет."""
+    return 1.3 if rating >= 10 else 1.15 if rating == 9 else 1.0 if rating == 8 else 0.7 if rating == 7 else 0.4
+
+
+def title_weight(title, now: datetime | None = None, half_life: float | None = RECENCY_HALF_LIFE) -> float:
+    if title.status in NEGATIVE:
+        weight = DROP_WEIGHT.get(getattr(title, "drop_reason", None) or "", 1.0)
+        rating = getattr(title, "user_rating", None)
+        if rating and rating >= 8 and not getattr(title, "drop_reason", None):
+            weight = DROP_WEIGHT["got_worse"]  # бросил, но оценил высоко: скорее «испортилось»
+    else:
+        score, rating = getattr(title, "score", None), getattr(title, "user_rating", None)
+        weight = SCORE_WEIGHT[score] if score in SCORE_WEIGHT else rating_weight(rating) if rating else 1.0
+    date = getattr(title, "updated_at", None) or getattr(title, "added_at", None)
+    if half_life and date:
+        now = now or datetime.now(timezone.utc)
+        years = (now - _parse_date(date)).days / 365.25
+        weight *= max(RECENCY_FLOOR, 0.5 ** (max(years, 0) / half_life))
+    return weight
+
+
+def _parse_date(value: str) -> datetime:
+    value = value.replace("Z", "+00:00").replace(" ", "T")
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 @dataclass
@@ -46,6 +83,25 @@ def _features(title) -> set[str]:
     return set(title.get("genres") or []) | set(title.get("tags") or []) if isinstance(title, dict) else (
         set(title.genres) | set(title.tags)
     )
+
+
+def form_features(card: dict | None) -> set[str]:
+    """«Форма» тайтла как особые теги: тип, выходит ли ещё, эпоха.
+
+    Бросают часто не жанр, а форму: например, онгоинги или манхву.
+    """
+    if not card:
+        return set()
+    result = set()
+    if card.get("type"):
+        result.add(f"Тип: {card['type']}")
+    if card.get("status"):
+        result.add(f"Выпуск: {card['status'].lower()}")
+    year = str(card.get("year") or "")[:4]
+    if year.isdigit():
+        y = int(year)
+        result.add("Год: до 2010" if y < 2010 else "Год: 2010–2017" if y < 2018 else "Год: 2018 и новее")
+    return result
 
 
 def _zscores(values: dict[str, float]) -> dict[str, float]:
@@ -69,6 +125,9 @@ class Recommender:
         weights: dict[str, float] | None = None,
         drop_penalty: float = DROP_PENALTY,
         graph_drop_penalty: float = GRAPH_DROP_PENALTY,
+        half_life: float | None = RECENCY_HALF_LIFE,
+        now: datetime | None = None,
+        use_form: bool = True,
     ):
         self.library = list(library)
         self.titles: dict[str, dict] = catalog["titles"]
@@ -81,32 +140,51 @@ class Recommender:
         self.positive = [t for t in self.library if t.status in POSITIVE]
         self.negative = [t for t in self.library if t.status in NEGATIVE]
         self.seen = {t.slug_url for t in self.library}
+        self.use_form = use_form
+        self.weight = {t.slug_url: title_weight(t, now, half_life) for t in self.library}
         self._fit_tags()
 
     # --- теги ---------------------------------------------------------------
     def _fit_tags(self) -> None:
-        pos = [_features(t) for t in self.positive if not t.details_missing]
-        neg = [_features(t) for t in self.negative if not t.details_missing]
-        base = [_features(t) for t in self.titles.values()]
+        def known(group):
+            """(признаки, вес) для тайтлов, у которых есть жанры и теги, здесь или в каталоге."""
+            result = []
+            for t in group:
+                card = self.titles.get(t.slug_url)
+                features = _features(t) if not t.details_missing else _features(card or {})
+                if features and self.use_form:
+                    features = features | form_features(card)
+                if features and self.weight[t.slug_url] > 0:
+                    result.append((features, self.weight[t.slug_url]))
+            return result
+
+        pos, neg = known(self.positive), known(self.negative)
+        base = [self._all_features(t) for t in self.titles.values()]
         p, n, q = Counter(), Counter(), Counter()
-        for fs in pos:
-            p.update(fs)
-        for fs in neg:
-            n.update(fs)
+        for fs, w in pos:
+            for f in fs:
+                p[f] += w
+        for fs, w in neg:
+            for f in fs:
+                n[f] += w
         for fs in base:
             q.update(fs)
+        pos_total, neg_total = sum(w for _, w in pos), sum(w for _, w in neg)
 
         def share(count, total):
             return math.log((count + 1) / (total + 2))
 
         self.tag_weight: dict[str, float] = {}
         for f in p.keys() | n.keys():
-            like = share(p[f], len(pos)) - share(q[f], len(base))  # чаще ли, чем в каталоге
-            drop = share(n[f], len(neg)) - share(p[f], len(pos))  # чаще ли в брошенном, чем в дочитанном
+            like = share(p[f], pos_total) - share(q[f], len(base))  # чаще ли, чем в каталоге
+            drop = share(n[f], neg_total) - share(p[f], pos_total)  # чаще ли в брошенном, чем в дочитанном
             self.tag_weight[f] = like - self.drop_penalty * max(drop, 0.0)
 
+    def _all_features(self, card: dict) -> set[str]:
+        return _features(card) | (form_features(card) if self.use_form else set())
+
     def tag_score(self, title: dict) -> float:
-        fs = _features(title)
+        fs = self._all_features(title)
         if not fs:
             return 0.0
         return sum(self.tag_weight.get(f, 0.0) for f in fs) / math.sqrt(len(fs))
@@ -119,8 +197,10 @@ class Recommender:
             for title in group:
                 for link in self.similar.get(title.slug_url, []):
                     slug = link["slug_url"]
-                    scores[slug] += sign * _edge_weight(link)
+                    scores[slug] += sign * self.weight[title.slug_url] * _edge_weight(link)
                     reason = reasons.setdefault(slug, Reason())
+                    if self.weight[title.slug_url] <= 0:
+                        continue
                     if sign > 0:
                         reason.similar_to.append((title.name, link.get("reason") or "", link["up"]))
                     else:
@@ -162,7 +242,7 @@ class Recommender:
     def explain(self, title: dict, graph_reason: Reason | None) -> Reason:
         reason = graph_reason or Reason()
         reason.similar_to = sorted(reason.similar_to, key=lambda x: -x[2])
-        weighted = sorted(((self.tag_weight.get(f, 0.0), f) for f in _features(title)), reverse=True)
+        weighted = sorted(((self.tag_weight.get(f, 0.0), f) for f in self._all_features(title)), reverse=True)
         reason.liked_tags = [f for w, f in weighted if w > 0.3][:3]
         reason.risky_tags = [f for w, f in sorted(weighted) if w < -0.3][:2]
         return reason
@@ -209,15 +289,16 @@ def drop_related(ranked: list[dict], library_slugs: set[str], related, n: int) -
 def main(argv: list[str] | None = None) -> int:
     from ingest.mangalib import MangaLibClient
     from recs.catalog import relations
-    from recs.library import load_library
+    from recs.library import apply_feedback, load_library
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("library", type=Path)
     parser.add_argument("--catalog", type=Path, default=Path("data/catalog.json"))
     parser.add_argument("-n", type=int, default=10)
+    parser.add_argument("--feedback", type=Path, help="твои оценки и причины броска (json)")
     args = parser.parse_args(argv)
     catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
-    library = load_library(args.library)
+    library = apply_feedback(load_library(args.library), args.feedback)
     model = Recommender(library, catalog)
     client = MangaLibClient(cache_dir=args.catalog.parent / "cache" / "mangalib")
     top, sequels = drop_related(

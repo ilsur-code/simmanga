@@ -70,3 +70,53 @@ class LoadLibraryTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WeightsTest(unittest.TestCase):
+    def test_score_and_drop_reason(self):
+        from recs.recommend import title_weight
+
+        best = lib("a", "completed", [])
+        best.score = "masterpiece"
+        meh = lib("b", "completed", [])
+        meh.score = "meh"
+        worse = lib("c", "dropped", [])
+        worse.drop_reason = "got_worse"
+        bored = lib("d", "dropped", [])
+        bored.drop_reason = "lost_interest"
+        self.assertGreater(title_weight(best), title_weight(lib("e", "completed", [])))
+        self.assertGreater(title_weight(lib("e", "completed", [])), title_weight(meh))
+        self.assertLess(title_weight(worse), title_weight(lib("f", "dropped", [])))
+        self.assertEqual(title_weight(bored), 0.0)
+
+    def test_recency_halves_old_titles(self):
+        from datetime import datetime, timezone
+
+        from recs.recommend import title_weight
+
+        old = lib("a", "completed", [])
+        old.updated_at = "2020-12-15T00:00:00.000000Z"
+        now = datetime(2026, 12, 15, tzinfo=timezone.utc)
+        self.assertEqual(title_weight(old, now, half_life=None), 1.0)
+        self.assertAlmostEqual(title_weight(old, now, half_life=3.0), 0.3, places=2)  # упирается в пол
+
+    def test_form_features(self):
+        from recs.recommend import form_features
+
+        got = form_features({"type": "Манхва", "status": "Онгоинг", "year": "2019"})
+        self.assertEqual(got, {"Тип: Манхва", "Выпуск: онгоинг", "Год: 2018 и новее"})
+
+    def test_feedback_file(self):
+        from recs.library import apply_feedback
+
+        titles = [lib("a", "completed", ["Месть"]), lib("c", "dropped", [])]
+        feedback = {"a": {"score": "masterpiece"}, "c": {"drop_reason": "got_worse"},
+                    "x": {"rec": "disliked", "name": "Икс"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "feedback.json"
+            path.write_text(json.dumps(feedback), encoding="utf-8")
+            titles = apply_feedback(titles, path)
+        by = {t.slug_url: t for t in titles}
+        self.assertEqual(by["a"].score, "masterpiece")
+        self.assertEqual(by["c"].drop_reason, "got_worse")
+        self.assertEqual((by["x"].status, by["x"].name), ("dropped", "Икс"))
