@@ -45,6 +45,18 @@ STATUSES = {
     5: "favorite",
 }
 
+# Свои папки пользователя (например «Копим главы» или «Онгоинг») идут с большими id.
+# Брошенные папки помечены is_abandoned, остальные считаем «отложено»: обычно это
+# онгоинги, которые человек догнал и ждёт новых глав.
+CUSTOM_STATUS = "on_hold"
+ANIME_FOLDERS = range(21, 28)  # папки AnimeLib, у них свой формат закладок
+
+BOOKMARKS_CAP = 100  # больше 100 закладок на одну сортировку API не отдаёт
+BOOKMARK_ORDERS = (
+    ("name", "asc"), ("name", "desc"), ("rus_name", "asc"), ("rus_name", "desc"),
+    ("created_at", "desc"), ("created_at", "asc"),
+)
+
 DETAIL_FIELDS = ("summary", "genres", "tags", "rate_avg", "releaseDate")
 
 
@@ -63,6 +75,7 @@ class Title:
     summary: str | None = None
     details_missing: bool = False
     site: int = 1
+    folder: str | None = None  # название папки закладок, если она своя
 
     @property
     def source(self) -> str:
@@ -114,8 +127,11 @@ class MangaLibClient:
         finally:
             self._last_request = time.monotonic()
 
-    def bookmarks(self, user_id: int, status: int, site: int = 1) -> list[dict]:
-        """Все закладки пользователя с одним статусом, со всех страниц."""
+    def folders(self, user_id: int) -> list[dict]:
+        """Папки закладок пользователя: стандартные и свои, с числом тайтлов."""
+        return self._get(f"bookmarks/folder/{user_id}").get("data", [])
+
+    def _bookmark_pages(self, user_id: int, status: int, site: int, sort_by: str, sort_type: str) -> list[dict]:
         items: list[dict] = []
         page = 1
         while True:
@@ -125,8 +141,8 @@ class MangaLibClient:
                     ("user_id", str(user_id)),
                     ("status", str(status)),
                     ("page", str(page)),
-                    ("sort_by", "name"),
-                    ("sort_type", "asc"),
+                    ("sort_by", sort_by),
+                    ("sort_type", sort_type),
                 ],
                 site=site,
             ).get("data", [])
@@ -134,6 +150,22 @@ class MangaLibClient:
                 return items
             items.extend(data)
             page += 1
+
+    def bookmarks(self, user_id: int, status: int, site: int = 1, expected: int | None = None) -> list[dict]:
+        """Все закладки пользователя с одним статусом.
+
+        API отдаёт не больше BOOKMARKS_CAP закладок на один запрос, сколько страниц ни листай.
+        Поэтому, если упёрлись в предел, идём заново с другой сортировкой и склеиваем,
+        пока не наберём expected (число тайтлов в папке) или не кончатся сортировки.
+        """
+        found: dict[str, dict] = {}
+        for sort_by, sort_type in BOOKMARK_ORDERS:
+            batch = self._bookmark_pages(user_id, status, site, sort_by, sort_type)
+            for item in batch:
+                found.setdefault(item["media"]["slug_url"], item)
+            if len(batch) < BOOKMARKS_CAP or (expected is not None and len(found) >= expected):
+                break
+        return list(found.values())
 
     def details(self, slug_url: str, site: int = 1) -> dict | None:
         """Карточка тайтла (жанры, теги, описание, оценка). None, если 404."""
@@ -175,7 +207,13 @@ def _summary_text(summary: object) -> str | None:
     return "".join(parts).strip() or None
 
 
-def to_title(bookmark: dict, details: dict | None, site: int = 1) -> Title:
+def folder_status(folder: dict) -> str:
+    if folder["id"] in STATUSES:
+        return STATUSES[folder["id"]]
+    return "dropped" if folder.get("is_abandoned") else CUSTOM_STATUS
+
+
+def to_title(bookmark: dict, details: dict | None, site: int = 1, folder: dict | None = None) -> Title:
     media = bookmark["media"]
     title = Title(
         slug_url=media["slug_url"],
@@ -186,6 +224,10 @@ def to_title(bookmark: dict, details: dict | None, site: int = 1) -> Title:
         cover=(media.get("cover") or {}).get("default"),
         site=site,
     )
+    if folder is not None:
+        title.status = folder_status(folder)
+        if folder["id"] not in STATUSES:
+            title.folder = folder.get("name")
     if details is None:
         title.details_missing = True
         return title
@@ -202,14 +244,18 @@ def fetch_library(
     user_id: int, client: MangaLibClient, log=print, sites=DEFAULT_SITES
 ) -> list[Title]:
     titles: list[Title] = []
+    folders = [
+        f for f in client.folders(user_id)
+        if f["id"] not in ANIME_FOLDERS and (f.get("count") or f["id"] in STATUSES)
+    ]
     for site in sites:
-        for status, name in STATUSES.items():
-            bookmarks = client.bookmarks(user_id, status, site)
+        for folder in folders:
+            bookmarks = client.bookmarks(user_id, folder["id"], site)
             if bookmarks:
-                log(f"{SITES[site][0]} {name}: {len(bookmarks)}")
+                log(f"{SITES[site][0]} {folder.get('name')}: {len(bookmarks)}")
             for bookmark in bookmarks:
                 details = client.details(bookmark["media"]["slug_url"], site)
-                titles.append(to_title(bookmark, details, site))
+                titles.append(to_title(bookmark, details, site, folder))
     return titles
 
 

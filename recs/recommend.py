@@ -23,7 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
 
-POSITIVE = {"completed", "favorite"}
+# on_hold: свои папки вроде «Копим главы» и «Онгоинг», где лежат догнанные онгоинги.
+POSITIVE = {"completed", "favorite", "on_hold"}
 NEGATIVE = {"dropped"}
 # Веса подобраны офлайн-проверкой (recs.evaluate) на одной библиотеке, это первая прикидка.
 # Оценка сайта в проверке только мешала, поэтому её вес 0; популярность чуть помогает.
@@ -170,8 +171,11 @@ class Recommender:
 def format_reason(reason: Reason) -> str:
     parts = []
     if reason.similar_to:
+        seen: dict[str, str] = {}
+        for name, why, _ in reason.similar_to:  # один тайтл может прийти дважды, с разными причинами
+            seen.setdefault(name, why)
         links = [f"«{name}» ({why.lower().removeprefix('схож ')})" if why else f"«{name}»"
-                 for name, why, _ in reason.similar_to[:3]]
+                 for name, why in list(seen.items())[:3]]
         parts.append("читатели MangaLib называют похожим на " + ", ".join(links))
     if reason.liked_tags:
         parts.append("есть то, что ты обычно дочитываешь: " + ", ".join(reason.liked_tags))

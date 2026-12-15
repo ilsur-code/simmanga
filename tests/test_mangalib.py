@@ -82,3 +82,52 @@ class TasteProfileTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakeClient:
+    def __init__(self, folders, bookmarks):
+        self._folders, self._bookmarks = folders, bookmarks
+
+    def folders(self, user_id):
+        return self._folders
+
+    def bookmarks(self, user_id, status, site=1):
+        return self._bookmarks.get((status, site), [])
+
+    def details(self, slug_url, site=1):
+        return {"genres": [], "tags": [{"name": "Сёнэн"}]}
+
+
+class CustomFoldersTest(unittest.TestCase):
+    def test_custom_folders_are_fetched(self):
+        from ingest.mangalib import fetch_library
+
+        def bm(slug):
+            return {"media": {"slug_url": slug, "name": slug}}
+
+        folders = [
+            {"id": 4, "name": "Прочитано", "count": 1},
+            {"id": 21, "name": "Смотрю", "count": 3},  # AnimeLib, пропускаем
+            {"id": 1652959, "name": "Копим главы", "count": 1, "is_abandoned": False},
+            {"id": 77, "name": "Не моё", "count": 1, "is_abandoned": True},
+        ]
+        client = FakeClient(folders, {(4, 1): [bm("a")], (1652959, 1): [bm("hxh")], (77, 1): [bm("z")], (21, 1): [bm("anime")]})
+        titles = fetch_library(1, client, log=lambda m: None, sites=(1,))
+        got = {t.slug_url: (t.status, t.folder) for t in titles}
+        self.assertEqual(got, {"a": ("completed", None), "hxh": ("on_hold", "Копим главы"), "z": ("dropped", "Не моё")})
+
+
+class BookmarksCapTest(unittest.TestCase):
+    def test_merges_orders_past_the_cap(self):
+        from ingest.mangalib import BOOKMARKS_CAP, MangaLibClient
+
+        everything = [f"{i:03d}" for i in range(150)]
+        client = MangaLibClient()
+
+        def pages(user_id, status, site, sort_by, sort_type):
+            ordered = sorted(everything, reverse=sort_type == "desc")
+            return [{"media": {"slug_url": s}} for s in ordered[:BOOKMARKS_CAP]]
+
+        client._bookmark_pages = pages
+        got = {b["media"]["slug_url"] for b in client.bookmarks(1, 4)}
+        self.assertEqual(got, set(everything))

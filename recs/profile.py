@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections import Counter
 from typing import Iterable, Protocol
 
-POSITIVE = {"completed", "favorite"}
+# on_hold: свои папки вроде «Копим главы» и «Онгоинг», где лежат догнанные онгоинги.
+POSITIVE = {"completed", "favorite", "on_hold"}
 NEGATIVE = {"dropped"}
 MIN_SUPPORT = 8  # тег должен встретиться хотя бы в 8 тайтлах, иначе это шум
 TOP_N = 12
