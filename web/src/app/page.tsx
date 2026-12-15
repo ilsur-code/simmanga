@@ -16,12 +16,12 @@ export default function Home() {
 
   return (
     <>
-      <header className="flex h-11 items-center px-4 pt-4">
+      <header className="flex h-11 items-center px-4 pt-4 md:hidden">
         <span className="text-lg font-bold tracking-tight">похожее<span className="text-ac">.</span></span>
       </header>
 
-      <section className="flex flex-col gap-4 px-4 pt-8">
-        <h1 className="text-[32px] leading-9 font-bold tracking-tight">Что тебе<br />понравилось?</h1>
+      <section className="flex flex-col gap-4 px-4 pt-8 md:max-w-2xl md:pt-12">
+        <h1 className="text-[32px] leading-9 font-bold tracking-tight md:text-5xl md:leading-[1.05]">Что тебе<br />понравилось?</h1>
         <SearchBox />
 
         {user === null && <p className="text-sm text-mu">Можно без регистрации: просто введи название.</p>}
@@ -41,12 +41,12 @@ export default function Home() {
         )}
 
         {done && done.picks.length > 0 && (
-          <a href="#picks" className="press mt-2 flex h-12 items-center justify-center rounded-xl bg-ac font-semibold text-act">10 под мой вкус</a>
+          <a href="#picks" className="press mt-2 flex h-12 items-center justify-center rounded-xl bg-ac font-semibold text-act md:self-start md:px-8">10 под мой вкус</a>
         )}
       </section>
 
       {user === null && (
-        <section className="mx-4 mt-8 flex flex-col gap-4 rounded-2xl border border-bd bg-s1 p-4">
+        <section className="mx-4 mt-8 flex flex-col gap-4 rounded-2xl border border-bd bg-s1 p-4 md:max-w-2xl">
           <div className="flex flex-col gap-1">
             <span className="text-lg font-semibold">Подбор по твоей истории</span>
             <span className="text-sm text-mu">Привяжи MangaLib по ссылке на профиль. Пароль не нужен. Покажем % метча и подберём 10 тайтлов.</span>
@@ -74,6 +74,7 @@ export default function Home() {
             <p className="text-[13px] text-mu">Соседи твоих любимых тайтлов по «Похожим» на MangaLib, которых ещё нет в твоих списках.</p>
           </div>
           {done.picks.length === 0 && <p className="text-sm text-mu">Пока не из чего выбрать: добавь на MangaLib пару дочитанных тайтлов.</p>}
+          <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-4">
           {done.picks.map((p) => (
             <PickCard
               key={p.slug}
@@ -86,6 +87,7 @@ export default function Home() {
               note={p.because.length ? `Потому что ты читал «${p.because[0]}»` : undefined}
             />
           ))}
+          </div>
         </section>
       )}
     </>

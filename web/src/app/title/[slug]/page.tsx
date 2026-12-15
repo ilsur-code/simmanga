@@ -10,7 +10,7 @@ import { useUser } from "@/lib/user";
 
 function Section({ title, id, children, right }: { title: string; id?: string; children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <section id={id} className="flex scroll-mt-4 flex-col gap-3 px-4 pt-8">
+    <section id={id} className="flex min-w-0 scroll-mt-24 flex-col gap-3 px-4 pt-8 md:col-start-2">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">{title}</h2>
         {right}
@@ -48,19 +48,20 @@ export default function TitlePage() {
   const summary = t.summary ?? "";
   const long = summary.length > 280;
   return (
-    <article className="pb-8">
-      <div className="relative overflow-hidden">
+    <article className="pb-8 md:grid md:grid-cols-[280px_1fr] md:gap-x-10 md:pt-8">
+      <div className="relative overflow-hidden md:row-span-6 md:self-start md:overflow-visible md:sticky md:top-24">
         {t.cover && (
           // eslint-disable-next-line @next/next/no-img-element -- размытый фон, оптимизация не нужна
-          <img src={t.cover} alt="" aria-hidden referrerPolicy="no-referrer" className="absolute -inset-10 h-[calc(100%+80px)] w-[calc(100%+80px)] object-cover opacity-50 blur-2xl saturate-125" />
+          <img src={t.cover} alt="" aria-hidden referrerPolicy="no-referrer" className="absolute -inset-10 h-[calc(100%+80px)] w-[calc(100%+80px)] object-cover opacity-50 blur-2xl saturate-125 md:hidden" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-b from-bg/20 to-bg" />
-        <div className="relative flex flex-col gap-4 px-4 pt-3 pb-2">
+        <div className="absolute inset-0 bg-gradient-to-b from-bg/20 to-bg md:hidden" />
+        <div className="relative flex flex-col gap-4 px-4 pt-3 pb-2 md:p-0">
           <Link href={`/similar/${t.slug}`} aria-label="К похожим" className="press flex size-11 items-center justify-center rounded-xl bg-bg/60">
             <ArrowLeft size={24} aria-hidden />
           </Link>
-          <div className="flex items-end gap-4">
-            <Cover src={t.cover} alt={t.title} w={120} h={168} className="rounded-xl shadow-2xl" />
+          <div className="flex items-end gap-4 md:flex-col md:items-start">
+            <span className="md:hidden"><Cover src={t.cover} alt={t.title} w={120} h={168} className="rounded-xl shadow-2xl" /></span>
+            <span className="hidden md:block"><Cover src={t.cover} alt={t.title} w={280} h={392} className="rounded-2xl shadow-2xl" /></span>
             <div className="flex min-w-0 flex-col gap-2 pb-1">
               {t.match && (
                 <a href="#match" className="flex items-center gap-1 self-start">
@@ -69,7 +70,7 @@ export default function TitlePage() {
                   <ChevronRight size={14} aria-hidden />
                 </a>
               )}
-              <h1 className="text-xl leading-6 font-semibold">{t.title}</h1>
+              <h1 className="text-xl leading-6 font-semibold md:text-2xl md:leading-8">{t.title}</h1>
               <p className="text-[13px] text-mu">
                 {[t.type, t.year, t.status, t.rating ? `★ ${t.rating.toFixed(2)}` : null].filter(Boolean).join(" · ")}
               </p>
@@ -79,7 +80,7 @@ export default function TitlePage() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-4 px-4 pt-4">
+      <div className="flex flex-col gap-4 px-4 pt-4 md:min-w-0 md:pt-0">
         <div className="flex flex-wrap gap-2">
           {t.genres.slice(0, 5).map((g) => (
             <span key={g} className="flex h-7 items-center rounded-full bg-s2 px-3 text-[13px]">{g}</span>
@@ -93,7 +94,7 @@ export default function TitlePage() {
             )}
           </div>
         )}
-        <a href={t.url} target="_blank" rel="noopener noreferrer" className="press flex h-12 items-center justify-center gap-2 rounded-xl bg-ac font-semibold text-act">
+        <a href={t.url} target="_blank" rel="noopener noreferrer" className="press flex h-12 items-center justify-center gap-2 rounded-xl bg-ac font-semibold text-act md:self-start md:px-8">
           <BookOpen size={20} aria-hidden />Читать на MangaLib
         </a>
       </div>

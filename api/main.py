@@ -125,6 +125,52 @@ def cover(slug: str):
     return RedirectResponse(url, status_code=302, headers={"Cache-Control": "public, max-age=604800"})
 
 
+def lib_social(url: str):
+    request = urllib.request.Request(url, headers={"Site-Id": "1", "Accept": "application/json", "User-Agent": "simmanga/0.1"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)
+
+
+FEED_KINDS = ("for_you", "gems", "swipe")
+
+
+def _feed(user: str | None) -> dict:
+    if user:
+        _user(user)
+        data = _upstream(lambda: users.feed(user))
+        if data is not None:
+            return data
+    return _upstream(lambda: service.cached(DATA / "cache" / "feed_starter.json", 86400, lambda: service.feed(client, None)))
+
+
+@app.get("/feed")
+def feed(kind: str = "for_you", user: str | None = None):
+    if kind not in FEED_KINDS:
+        raise HTTPException(400, "kind: for_you, gems или swipe")
+    return {"items": _feed(user)[kind], "personal": bool(user and users.load(user))}
+
+
+def _collections() -> list[dict]:
+    return _upstream(lambda: service.cached(DATA / "cache" / "collections.json", 86400, lambda: service.collections(lib_social)))
+
+
+@app.get("/collections")
+def collections():
+    """Без полных списков: обложки для превью и адреса тайтлов, чтобы сайт посчитал «новых для тебя»."""
+    return {"items": [
+        {k: v for k, v in c.items() if k != "items"} | {"covers": c["items"][:4], "slugs": [i["slug"] for i in c["items"]]}
+        for c in _collections()
+    ]}
+
+
+@app.get("/collection/{cid}")
+def collection(cid: int):
+    found = next((c for c in _collections() if c["id"] == cid), None)
+    if found is None:
+        raise HTTPException(404, "Коллекция не найдена")
+    return found
+
+
 class Link(BaseModel):
     url: str
 

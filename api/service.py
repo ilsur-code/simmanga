@@ -101,6 +101,16 @@ class Users:
             return None
         return json.loads(path.read_text(encoding="utf-8"))
 
+    def feed(self, user: str) -> dict | None:
+        """Лента профиля; у профилей, привязанных до ленты, досчитываем и сохраняем."""
+        data = self.load(user)
+        if data is None:
+            return None
+        if "feed" not in data:
+            data["feed"] = feed(self.client_factory, data)
+            self._file(user).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return data["feed"]
+
     def status(self, user: str) -> dict:
         with self.lock:
             job = self.jobs.get(user)
@@ -177,6 +187,7 @@ class Users:
             "seeds": seeds(titles),
         }
         data["picks"] = picks(self.client_factory, data)
+        data["feed"] = feed(self.client_factory, data)
         self._file(user).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return data
 
@@ -359,20 +370,25 @@ def close_to(client: MangaLibClient, slug: str, user: dict) -> list[dict]:
     return found[:2]
 
 
-def picks(factory, user: dict) -> list[dict]:
-    """10 тайтлов: соседи твоих любимых по «Похожим», которых нет в библиотеке, по метчу."""
-    library, weights = user["library"], user["weights"]
-    client = factory()
+def _pool(client: MangaLibClient, seeds: list[dict], library: dict, per_seed: int) -> dict[str, dict]:
+    """Соседи тайтлов-«семян» по «Похожим» MangaLib, без того, что уже есть в библиотеке."""
     pool: dict[str, dict] = {}
-    for seed in user["seeds"]:
-        for item in similar_raw(client, seed["slug"])[:15]:
+    for seed in seeds:
+        for item in similar_raw(client, seed["slug"])[:per_seed]:
             slug = item["media"]["slug_url"]
             if slug in library:
                 continue
             entry = pool.setdefault(slug, {"votes": 0, "because": []})
             entry["votes"] += max(item["votes"], 1)
-            if len(entry["because"]) < 2:
+            if seed.get("title") and len(entry["because"]) < 2:
                 entry["because"].append(seed["title"])
+    return pool
+
+
+def picks(factory, user: dict) -> list[dict]:
+    """10 тайтлов: соседи твоих любимых по «Похожим», которых нет в библиотеке, по метчу."""
+    library, weights = user["library"], user["weights"]
+    pool = _pool(factory(), user["seeds"], library, 15)
     ranked = sorted(pool.items(), key=lambda kv: -kv[1]["votes"])[:PICK_POOL]
     result = []
     for (slug, info), details in zip(ranked, details_many(factory, [slug for slug, _ in ranked])):
@@ -386,3 +402,108 @@ def picks(factory, user: dict) -> list[dict]:
         entry.pop("_score")
     return result[:PICKS]
 
+
+# ---------- лента и игры ----------
+# Временные правила: «Для тебя» — соседи любимого по метчу, «Жемчужины» — высокая оценка
+# при малом числе голосов, игры — самые известные тайтлы пула. Подстроим, когда будут ответы.
+
+STARTER = [  # без профиля лента и игры строятся от известных тайтлов
+    "31604--sousou-no-frieren", "293--vinland-saga", "3595--kimetsu-no-yaiba", "4464--jujutsu-kaisen",
+    "7965--chainsaw-man", "206--one-piece", "6478--the-beginning-after-the-end", "34466--jeonjijeog-dogja-sijeom_",
+    "89959--yeokdagp-yeongji-sulgyesa", "29759--oshi-no-ko", "706--onepunchman", "733--boku_no_hero_academia",
+]
+FEED_POOL = 80
+FEED_SIZE = 40
+GEM_RATING = 8.5
+GEM_VOTES = 3000
+SWIPES = 50
+
+
+def feed(factory, user: dict | None) -> dict:
+    """Пул для ленты и игр: «Для тебя», «Жемчужины» и карточки для свайпов."""
+    if user:
+        seeds_, library, weights = user["seeds"], user["library"], user["weights"]
+    else:
+        seeds_, library, weights = [{"slug": s} for s in STARTER], {}, {}
+    pool = _pool(factory(), seeds_, library, 25)
+    ranked = sorted(pool.items(), key=lambda kv: -kv[1]["votes"])[:FEED_POOL]
+    items = []
+    for (slug, info), details in zip(ranked, details_many(factory, [slug for slug, _ in ranked])):
+        if details is None:
+            continue
+        feats = features(details)
+        entry = card(details) | {"tags": feats[:8], "because": info["because"], "_votes": info["votes"]}
+        if weights:
+            entry["match"] = match(feats, weights)
+        items.append(entry)
+
+    def score(e: dict) -> float:
+        return (e["match"]["pct"] if weights else 50) + 8 * math.log1p(e["_votes"]) / math.log(50)
+
+    for_you = sorted(items, key=lambda e: -score(e))[:FEED_SIZE]
+    gems = [e for e in items if (e["rating"] or 0) >= GEM_RATING and (e["votes"] or 0) < GEM_VOTES]
+    gems.sort(key=lambda e: -(e["match"]["pct"] if weights else e["rating"]))
+    swipe = sorted(items, key=lambda e: -(e["votes"] or 0))[:SWIPES]
+    if not user:  # сами стартовые тайтлы известнее соседей: с них игра и начинается
+        starters = [d for d in details_many(factory, STARTER) if d]
+        swipe = [card(d) | {"tags": features(d)[:8], "because": []} for d in starters] + swipe
+        swipe = list({e["slug"]: e for e in reversed(swipe)}.values())[::-1]
+    clean = lambda rows: [{k: v for k, v in e.items() if k != "_votes"} for e in rows]
+    return {"for_you": clean(for_you), "gems": clean(gems[:FEED_SIZE]), "swipe": clean(swipe)}
+
+
+def cached(path: Path, max_age: float, compute):
+    """Результат compute(), сохранённый в файл на max_age секунд."""
+    if path.exists() and time.time() - path.stat().st_mtime < max_age:
+        return json.loads(path.read_text(encoding="utf-8"))
+    data = compute()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return data
+
+
+# ---------- коллекции MangaLib ----------
+# Подборки читателей; берём через тот же api.lib.social.
+
+LIB_SOCIAL = "https://api.lib.social/api"  # = ingest.mangalib.API_BASE
+COLLECTION_PAGES = 3
+COLLECTIONS = 12
+
+
+def collection_items(data: dict) -> list[dict]:
+    """Тайтлы коллекции из её блоков, без повторов."""
+    seen, out = set(), []
+    for block in data.get("blocks") or []:
+        for item in block.get("items") or []:
+            media = item.get("related") or {}
+            if item.get("item_type") == "manga" and media.get("slug_url") and media["slug_url"] not in seen:
+                seen.add(media["slug_url"])
+                out.append(card(media))
+    return out
+
+
+def collections(fetch) -> list[dict]:
+    """Самые одобряемые свежие коллекции тайтлов, без 18+. fetch(url) -> JSON."""
+    found = []
+    for page in range(1, COLLECTION_PAGES + 1):
+        found += fetch(f"{LIB_SOCIAL}/collections?site_id[]=1&page={page}").get("data", [])
+    found = [c for c in found if c.get("type") == "titles" and not c.get("adult") and not c.get("private")]
+    found.sort(key=lambda c: -((c.get("votes") or {}).get("up", 0) - (c.get("votes") or {}).get("down", 0)))
+    out = []
+    for c in found[:COLLECTIONS]:
+        data = fetch(f"{LIB_SOCIAL}/collections/{c['id']}").get("data", {})
+        items = collection_items(data)
+        if len(items) < 4:
+            continue
+        out.append({
+            "id": c["id"],
+            "name": c["name"].strip(),
+            "description": _summary_text(data.get("description")),
+            "count": len(items),
+            "likes": (c.get("votes") or {}).get("up", 0),
+            "views": c.get("views"),
+            "spoiler": bool(c.get("spoiler")),
+            "url": f"https://mangalib.org/ru/collections/{c['id']}",
+            "items": items,
+        })
+    return out

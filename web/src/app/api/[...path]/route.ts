@@ -8,6 +8,9 @@ const demo = data as unknown as {
   profile: Record<string, unknown>;
   similar: Record<string, unknown>;
   title: Record<string, Item>;
+  feed: Record<string, { items: unknown[] }>;
+  collections: { items: unknown[] };
+  collection: Record<string, unknown>;
 };
 
 const notFound = () => Response.json({ detail: "В демо нет этого тайтла" }, { status: 404 });
@@ -17,6 +20,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   if (kind === "profile") return Response.json({ ...demo.profile, demo: true });
   if (kind === "similar") return demo.similar[arg] ? Response.json(demo.similar[arg]) : notFound();
   if (kind === "title") return demo.title[arg] ? Response.json(demo.title[arg]) : notFound();
+  if (kind === "feed") {
+    const feed = demo.feed[new URL(req.url).searchParams.get("kind") ?? "for_you"];
+    return feed ? Response.json({ ...feed, personal: true }) : notFound();
+  }
+  if (kind === "collections") return Response.json(demo.collections);
+  if (kind === "collection") return demo.collection[arg] ? Response.json(demo.collection[arg]) : notFound();
   if (kind === "search") {
     const q = (new URL(req.url).searchParams.get("q") ?? "").toLowerCase().trim();
     const items = Object.values(demo.title)

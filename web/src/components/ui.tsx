@@ -7,15 +7,18 @@ import type { ReactNode } from "react";
 
 /** Обложка с MangaLib. Грузится браузером напрямую (без своего сервера-посредника);
  *  если CDN не отдал картинку, показываем плашку с первой буквой названия. */
-export function Cover({ src, alt, name, w, h, className }: { src?: string | null; alt: string; name?: string; w: number; h: number; className?: string }) {
+export function Cover({
+  src, alt, name, w = 0, h = 0, fill, className, style,
+}: { src?: string | null; alt: string; name?: string; w?: number; h?: number; fill?: boolean; className?: string; style?: React.CSSProperties }) {
   const [failed, setFailed] = useState(false);
+  const box = fill ? { width: "100%", height: "100%" } : { width: w, height: h };
   if (!src || failed)
     return (
       <span
         role={alt ? "img" : undefined}
         aria-label={alt || undefined}
         className={clsx("flex shrink-0 items-center justify-center rounded-lg bg-s2 font-semibold text-mu", className)}
-        style={{ width: w, height: h, fontSize: Math.max(12, Math.round(w / 3)) }}
+        style={{ ...box, fontSize: fill ? 28 : Math.max(12, Math.round(w / 3)), ...style }}
       >
         {(alt || name || "").trim().charAt(0).toUpperCase()}
       </span>
@@ -25,14 +28,14 @@ export function Cover({ src, alt, name, w, h, className }: { src?: string | null
     <img
       src={src}
       alt={alt}
-      width={w}
-      height={h}
+      width={fill ? undefined : w}
+      height={fill ? undefined : h}
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={clsx("shrink-0 rounded-lg bg-s2 object-cover", className)}
-      style={{ width: w, height: h }}
+      style={{ ...box, ...style }}
     />
   );
 }
@@ -94,7 +97,7 @@ export function Btn({
 /** Пустой результат и ошибка: смайлик, заголовок, текст, действия. */
 export function StateScreen({ face, tone = "mu", title, text, children }: { face: string; tone?: "mu" | "err"; title: string; text: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 py-16 text-center">
+    <div className="col-span-full mx-auto flex max-w-md flex-1 flex-col items-center justify-center gap-4 px-8 py-16 text-center">
       <span className={clsx("text-[32px] leading-10 font-semibold whitespace-nowrap", tone === "err" ? "text-err" : "text-mu")} aria-hidden>
         {face}
       </span>

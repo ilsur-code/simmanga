@@ -84,10 +84,10 @@ export default function SimilarPage() {
               {active > 0 && <span className="num flex h-5 min-w-5 items-center justify-center rounded-full bg-ac px-1.5 text-xs font-bold text-act">{active}</span>}
             </button>
           </div>
-          <div className="flex flex-col gap-3 px-4 pt-3 pb-4">
+          <div className="flex flex-col gap-3 px-4 pt-3 pb-4 md:grid md:grid-cols-2 md:items-start md:gap-4">
             {loading && !data && (
               <>
-                <p className="text-sm text-mu">Сравниваем похожие тайтлы с твоим вкусом… Первый раз до 15 секунд.</p>
+                <p className="col-span-full text-sm text-mu">Сравниваем похожие тайтлы с твоим вкусом… Первый раз до 15 секунд.</p>
                 <CardSkeleton />
                 <CardSkeleton />
                 <CardSkeleton />
@@ -107,7 +107,7 @@ export default function SimilarPage() {
               </StateScreen>
             )}
             {!hasMatch && data && data.items.length > 0 && user === null && (
-              <p className="rounded-xl bg-s1 p-3 text-[13px] text-mu">Привяжи MangaLib во вкладке «Я», и здесь появятся проценты метча.</p>
+              <p className="col-span-full rounded-xl bg-s1 p-3 text-[13px] text-mu">Привяжи MangaLib во вкладке «Я», и здесь появятся проценты метча.</p>
             )}
             {items.map((it) => (
               <PickCard

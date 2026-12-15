@@ -23,7 +23,9 @@ import urllib.request
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-API_BASE = "https://api2.mangalib.me/api"
+# Тот же API, что у самого сайта. api2.mangalib.me с декабря 2026 отвечает 403 (геоблок DDoS-Guard)
+# из части сетей, api.lib.social отдаёт те же ответы.
+API_BASE = "https://api.lib.social/api"
 # Сайты сети Lib: Site-Id -> (короткое имя, адрес страницы тайтла).
 # AnimeLib (Site-Id 5) сюда не входит: у него свой формат закладок.
 SITES = {

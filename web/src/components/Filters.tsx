@@ -39,9 +39,9 @@ export function FiltersSheet({
   };
 
   return (
-    <div className="fixed inset-0 z-30 mx-auto flex max-w-[480px] flex-col justify-end">
+    <div className="fixed inset-0 z-30 mx-auto flex max-w-[480px] flex-col justify-end md:max-w-none md:items-center md:justify-center md:p-6">
       <button aria-label="Закрыть фильтры" className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label="Фильтры" className="relative flex max-h-[85dvh] flex-col rounded-t-2xl bg-bg">
+      <div role="dialog" aria-modal="true" aria-label="Фильтры" className="relative flex max-h-[85dvh] flex-col rounded-t-2xl bg-bg md:w-full md:max-w-lg md:rounded-2xl md:border md:border-bd">
         <div className="flex items-center gap-3 px-4 pt-3">
           <h2 className="flex-1 text-lg font-semibold">Фильтры</h2>
           <button className="press h-11 px-2 text-sm font-medium text-mu" onClick={() => onChange({ ...EMPTY_FILTERS, sort: value.sort })}>Сбросить</button>
