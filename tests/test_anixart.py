@@ -1,5 +1,7 @@
+import tempfile
 import unittest
 import urllib.error
+from pathlib import Path
 
 from ingest import anixart
 from ingest.__main__ import module_for
@@ -114,6 +116,93 @@ class AnixartTest(unittest.TestCase):
 
     def test_dispatch_by_url(self):
         self.assertIs(module_for("https://anixart.tv/profile/123"), anixart)
+
+
+# Строки как в настоящем экспорте приложения, включая сломанные кавычки в строке 205.
+EXPORT = """\ufeff#,Русское название,Оригинальное название,Альтернативные названия,Добавлено в избранное,Статус просмотра,Моя оценка
+1,"[УДАЛЕНО]","[УДАЛЕНО]",Не указаны,Не добавлено,Просмотрено,5 из 5
+2,"91 день","91 Days",Не указаны,Не добавлено,Брошено,Не оценено
+205,"Девочка, которая видит это","Mieruko-chan","Девочка, которая видит, The Girl That Sees "Them", Girl That Can See It",Не добавлено,Брошено,Не оценено
+358,"Мёртвые-мёртвые демоны ONA","Dead Dead Demons Dededede Destruction (ONA)","DeDeDeDe, DDDD",Добавлено,Не смотрю,Не оценено
+400,"Сага о Винланде","Vinland Saga",Не указаны,Добавлено,Просмотрено,4 из 5
+"""
+
+
+def shiki(i, name, russian, synonyms=(), genres=("Drama",)):
+    return {
+        "id": str(i), "malId": str(i), "name": name, "russian": russian, "english": None,
+        "synonyms": list(synonyms), "kind": "tv", "score": 8.7, "airedOn": {"year": 2019},
+        "poster": {"originalUrl": "p.jpg"}, "description": "Про [character=1]викингов[/character].",
+        "genres": [{"name": g, "russian": "Драма", "kind": "genre"} for g in genres]
+        + [{"name": "Historical", "russian": "Исторический", "kind": "theme"}],
+    }
+
+
+class ShikiSearchHttp:
+    def __init__(self, found):
+        self.found = found
+        self.calls = []
+
+    def request(self, url, body=None):
+        self.calls.append(body)
+        names = body["variables"]
+        return {"data": {f"a{k[1:]}": self.found.get(v, []) for k, v in names.items()}}
+
+
+class AnixartExportTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = Path(self.dir.name) / "Anixart_Bookmarks.csv"
+        self.path.write_text(EXPORT, encoding="utf-8")
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_read_export(self):
+        entries = anixart.read_export(self.path)
+        by_name = {e.name: e for e in entries}
+        self.assertEqual(len(entries), 4)  # удалённый тайтл пропущен
+        self.assertEqual(by_name["91 Days"].status, "dropped")
+        self.assertIsNone(by_name["91 Days"].score)
+        self.assertEqual(by_name["Vinland Saga"].score, 8.0)
+        self.assertTrue(by_name["Vinland Saga"].favorite)
+        broken = by_name["Mieruko-chan"]
+        self.assertEqual(broken.rus_name, "Девочка, которая видит это")
+        self.assertEqual(broken.status, "dropped")
+        only_favourite = by_name["Dead Dead Demons Dededede Destruction (ONA)"]
+        self.assertEqual(only_favourite.status, "completed")
+
+    def test_not_an_export(self):
+        self.path.write_text("a,b\n1,2\n", encoding="utf-8")
+        with self.assertRaises(SourceError):
+            anixart.read_export(self.path)
+
+    def test_enrich_matches_exact_names_only(self):
+        entries = anixart.read_export(self.path)
+        http = ShikiSearchHttp({
+            "Vinland Saga": [shiki(37521, "Vinland Saga", "Сага о Винланде")],
+            # Поиск вернул другой тайтл: не должен прилипнуть к «91 Days».
+            "91 Days": [shiki(1, "Ninety-One", "Другое")],
+            "Mieruko-chan": [shiki(48483, "Mieruko-chan", "Девочка, которая видит это")],
+        })
+        cache = Path(self.dir.name) / "cache.json"
+        found = anixart.enrich(entries, http, cache_path=cache, log=lambda m: None)
+        by_name = {e.name: e for e in entries}
+        self.assertEqual(found, 2)
+        saga = by_name["Vinland Saga"]
+        self.assertEqual(saga.mal_id, 37521)
+        self.assertEqual(saga.genres, ["Драма"])
+        self.assertEqual(saga.tags, ["Исторический"])
+        self.assertEqual(saga.year, "2019")
+        self.assertFalse(saga.details_missing)
+        self.assertTrue(by_name["91 Days"].details_missing)
+        # Повторный запуск берёт поиск из кеша и в сеть не ходит.
+        again = ShikiSearchHttp({})
+        anixart.enrich(anixart.read_export(self.path), again, cache_path=cache, log=lambda m: None)
+        self.assertEqual(again.calls, [])
+
+    def test_dispatch_csv(self):
+        self.assertIs(module_for("Anixart_Bookmarks_15.12.2026.csv"), anixart)
 
 
 if __name__ == "__main__":

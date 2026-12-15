@@ -1,6 +1,6 @@
 """Импорт по ссылке на профиль: сайт определяется по адресу.
 
-    python -m ingest https://shikimori.one/Nick https://anilist.co/user/Nick
+    python -m ingest https://shikimori.one/Nick https://anilist.co/user/Nick Anixart_Bookmarks.csv
 """
 
 from __future__ import annotations
@@ -20,6 +20,8 @@ MODULES = {
 
 
 def module_for(url: str):
+    if url.lower().endswith(".csv"):  # экспорт закладок Anixart
+        return anixart
     host = urllib.parse.urlparse(url if "://" in url else f"https://{url}").netloc.lower()
     host = host.removeprefix("www.")
     if host in MODULES:
