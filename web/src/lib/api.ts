@@ -41,7 +41,7 @@ export type Profile =
   | { stage: "error"; error: string }
   | {
       stage: "done";
-      summary: { total: number; counts: Record<string, number>; likes: string[]; dislikes: string[] };
+      summary: { total: number; counts: Record<string, number>; likes: string[]; dislikes: string[]; genres?: { name: string; pct: number }[] };
       lists: Record<string, ListItem[]>;
       picks: Pick[];
       updated: number;

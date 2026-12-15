@@ -172,12 +172,25 @@ class Users:
                 "counts": {k: len(v) for k, v in lists.items()},
                 "likes": [s["tag"] for s in profile["likes"][:6]],
                 "dislikes": [s["tag"] for s in profile["dislikes"][:6]],
+                "genres": genre_share(titles),
             },
             "seeds": seeds(titles),
         }
         data["picks"] = picks(self.client_factory, data)
         self._file(user).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return data
+
+
+def genre_share(titles: list[Title], top: int = 4) -> list[dict]:
+    """В какой доле дочитанного есть жанр: для полоски «Мой вкус»."""
+    liked = [t for t in titles if t.status in POSITIVE and t.genres]
+    counts: dict[str, int] = {}
+    for t in liked:
+        for g in t.genres:
+            counts[g] = counts.get(g, 0) + 1
+    total = len(liked) or 1
+    best = sorted(counts.items(), key=lambda kv: -kv[1])[:top]
+    return [{"name": g, "pct": round(100 * n / total)} for g, n in best]
 
 
 def seeds(titles: list[Title]) -> list[dict]:

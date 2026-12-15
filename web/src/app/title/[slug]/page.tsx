@@ -115,6 +115,19 @@ export default function TitlePage() {
         </Section>
       )}
 
+      {t.rating && (
+        <Section title="Оценки">
+          <a href={t.url} target="_blank" rel="noopener noreferrer" className="press flex min-h-16 items-center gap-3 rounded-xl bg-s1 px-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-ac font-bold text-act">M</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-[15px] font-semibold">MangaLib</span>
+              <span className="num text-[13px] text-mu">★ {t.rating.toFixed(1)}{t.votes ? ` · ${t.votes.toLocaleString("ru-RU")} оценок` : ""}</span>
+            </span>
+            <ChevronRight size={16} className="text-mu" aria-hidden />
+          </a>
+        </Section>
+      )}
+
       {t.similar.length > 0 && (
         <Section title="Ещё похожее" right={<Link href={`/similar/${t.slug}`} className="flex h-11 items-center text-sm font-medium text-mu">Все<ChevronRight size={16} aria-hidden /></Link>}>
           <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4">

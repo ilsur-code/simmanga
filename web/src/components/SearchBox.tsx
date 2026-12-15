@@ -30,12 +30,12 @@ export function SearchBox() {
   const show = query.length >= 2;
   return (
     <div className="flex flex-col gap-2">
-      <label className="flex h-12 items-center gap-3 rounded-xl border border-bd bg-s1 px-4 focus-within:border-mu">
+      <label className="flex h-14 items-center gap-3 rounded-2xl border border-bd bg-s1 px-4 focus-within:border-mu">
         <Search size={20} className="shrink-0 text-mu" aria-hidden />
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Что тебе понравилось?"
+          placeholder="Манга, манхва или маньхуа"
           aria-label="Найти тайтл"
           className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-mu"
           enterKeyHint="search"

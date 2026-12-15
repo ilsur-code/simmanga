@@ -101,11 +101,7 @@ export default function MePage() {
         )}
         {done && (
           <>
-            <section className="flex flex-col gap-3 rounded-2xl bg-s1 p-4">
-              <h2 className="font-semibold">Мой вкус</h2>
-              <p className="text-[13px] text-mu">Дочитываешь: <span className="text-tx">{done.summary.likes.join(", ").toLowerCase() || "пока мало данных"}</span></p>
-              <p className="text-[13px] text-mu">Чаще бросаешь: <span className="text-tx">{done.summary.dislikes.join(", ").toLowerCase() || "пока мало данных"}</span></p>
-            </section>
+            <TasteCard summary={done.summary} />
             <section className="flex flex-col gap-2">
               <h2 className="text-lg font-semibold">Мои списки</h2>
               {LIST_ORDER.filter((k) => done.summary.counts[k]).map((k) => (
@@ -144,5 +140,41 @@ export default function MePage() {
         </section>
       </div>
     </>
+  );
+}
+
+const TASTE_COLORS = ["bg-ac", "bg-[#7FA8FF]", "bg-ok", "bg-[#FF9EC4]"];
+
+function TasteCard({ summary }: { summary: { likes: string[]; dislikes: string[]; genres?: { name: string; pct: number }[] } }) {
+  const genres = summary.genres ?? [];
+  const sum = genres.reduce((s, g) => s + g.pct, 0) || 1;
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl bg-s1 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold">Мой вкус</h2>
+        {summary.likes[0] && <span className="truncate text-[13px] font-semibold text-ac">{summary.likes[0]}</span>}
+      </div>
+      {genres.length > 0 && (
+        <>
+          <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+            {genres.map((g, i) => (
+              <span key={g.name} className={TASTE_COLORS[i]} style={{ width: `${(g.pct / sum) * 100}%` }} />
+            ))}
+          </div>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px]">
+            {genres.map((g, i) => (
+              <li key={g.name} className="flex items-center gap-2">
+                <span className={`size-2 shrink-0 rounded-sm ${TASTE_COLORS[i]}`} aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{g.name}</span>
+                <span className="num text-mu">{g.pct}%</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-mu">Процент — в какой доле дочитанного есть жанр.</p>
+        </>
+      )}
+      <p className="text-[13px] text-mu">Дочитываешь: <span className="text-tx">{summary.likes.join(", ").toLowerCase() || "пока мало данных"}</span></p>
+      <p className="text-[13px] text-mu">Чаще бросаешь: <span className="text-tx">{summary.dislikes.join(", ").toLowerCase() || "пока мало данных"}</span></p>
+    </section>
   );
 }

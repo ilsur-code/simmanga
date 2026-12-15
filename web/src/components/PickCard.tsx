@@ -1,14 +1,15 @@
 import Link from "next/link";
-import { Check, Minus } from "lucide-react";
+import { BookOpen, Check, Minus } from "lucide-react";
 import type { Match } from "@/lib/api";
 import { Cover, MatchBadge } from "./ui";
 
 /** Карточка тайтла в списке: обложка, метч, что совпало и чем отличается. */
 export function PickCard({
-  slug, title, cover, meta, match, note, tags,
-}: { slug: string; title: string; cover?: string | null; meta: string; match?: Match; note?: string; tags?: string[] }) {
+  slug, title, cover, meta, match, note, tags, url,
+}: { slug: string; title: string; cover?: string | null; meta: string; match?: Match; note?: string; tags?: string[]; url?: string }) {
   return (
-    <article className="flex gap-3 rounded-2xl bg-s1 p-3">
+    <article className="flex flex-col gap-3 rounded-2xl bg-s1 p-3">
+      <div className="flex gap-3">
       <Link href={`/title/${slug}`} className="press shrink-0">
         <Cover src={cover} alt={title} w={88} h={124} />
       </Link>
@@ -38,6 +39,15 @@ export function PickCard({
         )}
         {note && <span className="mt-auto pt-1 text-xs text-mu">{note}</span>}
       </div>
+      </div>
+      {url && (
+        <div className="flex gap-2">
+          <a href={url} target="_blank" rel="noopener noreferrer" className="press flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-ac text-[15px] font-semibold text-act">
+            <BookOpen size={18} aria-hidden />Читать
+          </a>
+          <Link href={`/similar/${slug}`} className="press flex h-10 flex-1 items-center justify-center rounded-xl bg-s2 text-[15px] font-semibold">Похожее</Link>
+        </div>
+      )}
     </article>
   );
 }

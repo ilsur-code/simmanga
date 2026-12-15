@@ -115,6 +115,7 @@ export default function SimilarPage() {
                 slug={it.slug}
                 title={it.title}
                 cover={it.cover}
+                url={it.url}
                 meta={[it.type, it.year, it.rating ? `★ ${it.rating.toFixed(1)}` : null].filter(Boolean).join(" · ")}
                 match={it.match}
                 tags={it.tags}
