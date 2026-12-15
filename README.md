@@ -22,7 +22,7 @@ python -m ingest.mangalib https://mangalib.org/ru/user/346151 --out data
 
 ## Другие сайты
 
-Кроме MangaLib, списки импортируются с Shikimori, AniList и MyAnimeList. Проще всего дать ссылки на профили, сайт определится по адресу:
+Кроме MangaLib, списки импортируются с Shikimori, AniList, MyAnimeList и Anixart. Проще всего дать ссылки на профили, сайт определится по адресу:
 
 ```bash
 python -m ingest https://mangalib.org/ru/user/346151 https://shikimori.one/Nick https://anilist.co/user/Nick
@@ -34,10 +34,13 @@ python -m ingest https://mangalib.org/ru/user/346151 https://shikimori.one/Nick 
 | Shikimori | аниме и манга, оценки, избранное, жанры и темы на русском | ничего, список открыт |
 | AniList | аниме и манга, оценки, избранное, жанры и теги | ничего, если список не скрыт |
 | MyAnimeList | аниме и манга, оценки, жанры | бесплатный Client ID с https://myanimelist.net/apiconfig в `MAL_CLIENT_ID` |
+| Anixart | только аниме: закладки по статусам, оценки 1–5, избранное, жанры на русском | id профиля (ссылка вида `https://anixart.tv/profile/123456` или просто число); списки не должны быть скрыты в приватности |
 
 Каждый импорт сохраняет `data/<сайт>_<ник>.json` в общем формате `ingest.common.Entry`: статус приведён к общему (`reading`, `watching`, `planned`, `completed`, `dropped`, `on_hold`), оценка пользователя к шкале 1–10, а `mal_id` помогает склеить один тайтл с разных сайтов (Shikimori использует id MyAnimeList, AniList отдаёт `idMal`). Жанры на Shikimori и MangaLib русские, на AniList и MAL английские: сопоставление жанров между сайтами ещё впереди.
 
 Закладки SlashLib без токена почти все отдают 404 на карточку тайтла, поэтому попадают без жанров и тегов, с пометкой `details_missing`. HentaiLib и RanobeLib отдают карточки без логина. AnimeLib пока не выгружается: закладки аниме там устроены иначе.
+
+У Anixart нет открытого API: импорт ходит в API приложения (описание сообщества: https://github.com/theDesConnet/AnixartApiDocs) и пробует по очереди адреса `api-s.anixsekai.com`, `api-s2.anixsekai.com`, `api.anixsekai.com`; свой адрес можно передать через `--api`. id MyAnimeList Anixart не отдаёт, поэтому его тайтлы с другими сайтами склеиваются только по названию.
 
 ## Как это работает
 

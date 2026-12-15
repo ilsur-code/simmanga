@@ -5,7 +5,7 @@
 **Стек:** Python 3.10+, только стандартная библиотека (сторонних зависимостей нет). Тесты на `unittest`, запускаются и через `pytest`.
 
 **Структура:**
-- `ingest/` — импорт списков. `mangalib.py` (сеть Lib: MangaLib, SlashLib, HentaiLib, RanobeLib), `shikimori.py`, `anilist.py`, `mal.py` (нужен `MAL_CLIENT_ID` в окружении). `common.py` — общий формат `Entry`, HTTP-клиент, сохранение. `__main__.py` — импорт по ссылкам на профили, сайт определяется по адресу.
+- `ingest/` — импорт списков. `mangalib.py` (сеть Lib: MangaLib, SlashLib, HentaiLib, RanobeLib), `shikimori.py`, `anilist.py`, `mal.py` (нужен `MAL_CLIENT_ID` в окружении), `anixart.py` (API приложения Anixart, только аниме). `common.py` — общий формат `Entry`, HTTP-клиент, сохранение. `__main__.py` — импорт по ссылкам на профили, сайт определяется по адресу.
 - `recs/profile.py` — профиль вкуса: какие теги дочитываются, какие бросаются, сортировка «В планах».
 - `tests/` — тесты без сети, на сохранённых ответах.
 - `data/` — выгрузки и кеш, в git не попадают.

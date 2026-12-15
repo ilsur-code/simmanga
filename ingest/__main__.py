@@ -9,12 +9,13 @@ import argparse
 import sys
 import urllib.parse
 
-from ingest import anilist, mal, mangalib, shikimori
+from ingest import anilist, anixart, mal, mangalib, shikimori
 
 MODULES = {
     "anilist.co": anilist,
     "myanimelist.net": mal,
     **{host: shikimori for host in shikimori.HOSTS},
+    **{host: anixart for host in anixart.HOSTS},
 }
 
 
