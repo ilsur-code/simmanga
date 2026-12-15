@@ -46,7 +46,7 @@ def card(media: dict) -> dict:
         "slug": media["slug_url"],
         "title": media.get("rus_name") or media.get("name") or media["slug_url"],
         "original": media.get("name"),
-        "cover": (media.get("cover") or {}).get("default"),
+        "cover": f"/api/cover/{media['slug_url']}",
         "type": (media.get("type") or {}).get("label"),
         "year": _year(media),
         "rating": float(rating) if rating else None,
@@ -160,7 +160,7 @@ class Users:
         lists = {name: [] for name in ("reading", "planned", "completed", "dropped", "favorite")}
         for t in titles:
             if t.status in lists:
-                lists[t.status].append({"slug": t.slug_url, "title": t.rus_name or t.name, "cover": t.cover})
+                lists[t.status].append({"slug": t.slug_url, "title": t.rus_name or t.name, "cover": f"/api/cover/{t.slug_url}"})
         data = {
             "user": user,
             "updated": int(time.time()),
@@ -198,6 +198,50 @@ def seeds(titles: list[Title]) -> list[dict]:
     liked = [t for t in titles if t.status in POSITIVE and not t.details_missing]
     liked.sort(key=lambda t: (t.status != "favorite", -(t.rating or 0)))
     return [{"slug": t.slug_url, "title": t.rus_name or t.name} for t in liked[:PICK_SEEDS]]
+
+
+# ---------- обложки ----------
+# CDN MangaLib (cover.cdnlibs.org) отдаёт 403 и серверу, и браузеру по прямой ссылке.
+# Обложки берём с Shikimori: ищем тайтл по названию, картинки там открыты.
+
+SHIKI = "https://shikimori.io"
+_cover_lock = threading.Lock()
+
+
+def _norm(text: str | None) -> str:
+    return re.sub(r"[^\w]+", "", (text or "").lower())
+
+
+def shikimori_cover(details: dict, fetch) -> str | None:
+    """Обложка с Shikimori для тайтла MangaLib. fetch(url) -> JSON (подменяется в тестах)."""
+    names = [details.get("name"), details.get("eng_name")]
+    rus = _norm(details.get("rus_name"))
+    for name in filter(None, dict.fromkeys(names)):
+        found = fetch(f"{SHIKI}/api/mangas?limit=5&search={urllib.parse.quote(name)}") or []
+        for item in found:
+            if _norm(item.get("name")) in {_norm(n) for n in names if n} or (rus and _norm(item.get("russian")) == rus):
+                path = (item.get("image") or {}).get("original")
+                if path and "missing" not in path:
+                    return SHIKI + path
+    return None
+
+
+class Covers:
+    """slug MangaLib -> адрес обложки на Shikimori, с кешем в файле."""
+
+    def __init__(self, path: Path, fetch):
+        self.path, self.fetch = path, fetch
+        self.map: dict[str, str | None] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+    def get(self, slug: str, details: dict | None) -> str | None:
+        if slug in self.map:
+            return self.map[slug]
+        url = shikimori_cover(details, self.fetch) if details else None
+        with _cover_lock:
+            self.map[slug] = url
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps(self.map, ensure_ascii=False), encoding="utf-8")
+        return url
 
 
 # ---------- MangaLib ----------

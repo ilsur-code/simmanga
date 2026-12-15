@@ -99,6 +99,11 @@ export default function MePage() {
             <Btn onClick={() => link(id)}>Загрузить</Btn>
           </div>
         )}
+        {done?.demo && (
+          <p className="rounded-2xl border border-ac/40 p-4 text-[13px] text-mu">
+            <span className="font-semibold text-tx">Это демо.</span> Сайт показывает сохранённые данные профиля {id}: подборки, похожее и страницы тайтлов только для них. Поиск ищет внутри этого снимка.
+          </p>
+        )}
         {done && (
           <>
             <TasteCard summary={done.summary} />

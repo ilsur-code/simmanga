@@ -12,7 +12,12 @@ import re
 import urllib.error
 from pathlib import Path
 
+import json
+import time
+import urllib.request
+
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 from api import service
@@ -29,6 +34,23 @@ def client() -> MangaLibClient:
 app = FastAPI(title="simmanga")
 log = logging.getLogger("simmanga")
 users = service.Users(DATA / "users", client)
+_shiki_last = [0.0]
+
+
+def shiki_fetch(url: str):
+    """Запрос к API Shikimori: не чаще 3 раз в секунду (их лимит — 5)."""
+    wait = 0.35 - (time.monotonic() - _shiki_last[0])
+    if wait > 0:
+        time.sleep(wait)
+    request = urllib.request.Request(url, headers={"User-Agent": "simmanga/0.1 (+https://github.com/ilsur-code/simmanga)"})
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return json.load(response)
+    finally:
+        _shiki_last[0] = time.monotonic()
+
+
+covers = service.Covers(DATA / "cache" / "shikimori_covers.json", shiki_fetch)
 USER_RE = re.compile(r"^mangalib:\d+$")
 SLUG_RE = re.compile(r"^\d+--[\w-]+$")
 
@@ -88,6 +110,19 @@ def title(slug: str, user: str | None = None):
     if result is None:
         raise HTTPException(404, "Тайтл не найден")
     return result
+
+
+@app.get("/cover/{slug}")
+def cover(slug: str):
+    """Редирект на обложку с Shikimori; 404 — сайт покажет плашку с буквой."""
+    slug = _slug(slug)
+    try:
+        url = covers.get(slug, client().details(slug))
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        url = None
+    if not url:
+        raise HTTPException(404, "Нет обложки")
+    return RedirectResponse(url, status_code=302, headers={"Cache-Control": "public, max-age=604800"})
 
 
 class Link(BaseModel):

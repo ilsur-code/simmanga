@@ -8,7 +8,7 @@
 - `ingest/` — импорт списков. `mangalib.py` (сеть Lib: MangaLib, SlashLib, HentaiLib, RanobeLib), `shikimori.py`, `anilist.py`, `mal.py` (нужен `MAL_CLIENT_ID` в окружении). `common.py` — общий формат `Entry`, HTTP-клиент, сохранение. `__main__.py` — импорт по ссылкам на профили, сайт определяется по адресу.
 - `recs/profile.py` — профиль вкуса: какие теги дочитываются, какие бросаются, сортировка «В планах».
 - `api/` — API для сайта: `service.py` (поиск, похожие с метчем, карточка тайтла, импорт профиля, «10 для тебя»), `main.py` (FastAPI). Профили пользователей — `data/users/`.
-- `web/` — мобильный сайт (Next.js, App Router). Ходит в API через `/api/*` (rewrites в `web/next.config.ts`, адрес API в `API_URL`). PostHog включается ключом `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`.
+- `web/` — мобильный сайт (Next.js, App Router). Ходит в API через `/api/*` (rewrites в `web/next.config.ts`, адрес API в `API_URL`). Без `API_URL` — демо-режим на снимке `web/src/demo/data.json`. PostHog включается ключом `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`.
 - `tests/` — тесты без сети, на сохранённых ответах.
 - `data/` — выгрузки и кеш, в git не попадают.
 
@@ -20,6 +20,7 @@ python -m ingest.mangalib https://mangalib.org/ru/user/<id> --out data
 pip install -r api/requirements.txt && uvicorn api.main:app --port 8000   # API
 cd web && npm install && npm run dev                                   # сайт на :3000
 cd web && npm run lint && npm run build                                # проверка сайта
+python -m api.snapshot mangalib:<id>   # снимок данных для демо (web/src/demo/data.json), API должен знать профиль
 ```
 
 **Документы:** `docs/workbench.md` (текущая работа), `docs/features.md` (функции и статус), `docs/decisions.md` (решения).

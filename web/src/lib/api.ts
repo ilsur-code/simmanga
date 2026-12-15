@@ -45,6 +45,7 @@ export type Profile =
       lists: Record<string, ListItem[]>;
       picks: Pick[];
       updated: number;
+      demo?: boolean;
     };
 
 export class ApiError extends Error {

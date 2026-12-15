@@ -106,5 +106,20 @@ class UsersTest(unittest.TestCase):
             self.assertEqual(users.status("mangalib:1")["stage"], "done")
 
 
+class CoverTest(unittest.TestCase):
+    def test_takes_shikimori_cover_only_for_matching_name(self):
+        found = [
+            {"name": "Vinland Saga Sequel", "russian": "Другое", "image": {"original": "/system/mangas/original/1.jpg"}},
+            {"name": "Vinland Saga", "russian": "Сага о Винланде", "image": {"original": "/system/mangas/original/642.jpg"}},
+        ]
+        details = {"name": "Vinland Saga", "rus_name": "Сага о Винланде"}
+        self.assertEqual(service.shikimori_cover(details, lambda url: found), "https://shikimori.io/system/mangas/original/642.jpg")
+
+    def test_no_match_or_missing_image_gives_none(self):
+        found = [{"name": "Vinland Saga", "image": {"original": "/assets/globals/missing_original.jpg"}}]
+        self.assertIsNone(service.shikimori_cover({"name": "Vinland Saga"}, lambda url: found))
+        self.assertIsNone(service.shikimori_cover({"name": "Nothing"}, lambda url: []))
+
+
 if __name__ == "__main__":
     unittest.main()
