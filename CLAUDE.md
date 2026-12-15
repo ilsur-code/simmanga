@@ -1,3 +1,30 @@
+# simmanga — карта проекта
+
+Сервис рекомендаций манги, манхвы и маньхуа: берёт списки пользователя с MangaLib и других сайтов и подбирает, что почитать. Подробности и примеры запуска — в `README.md`.
+
+**Стек:** Python 3.10+, только стандартная библиотека (сторонних зависимостей нет). Тесты на `unittest`, запускаются и через `pytest`.
+
+**Структура:**
+- `ingest/` — импорт списков. `mangalib.py` (сеть Lib: MangaLib, SlashLib, HentaiLib, RanobeLib), `shikimori.py`, `anilist.py`, `mal.py` (нужен `MAL_CLIENT_ID` в окружении). `common.py` — общий формат `Entry`, HTTP-клиент, сохранение. `__main__.py` — импорт по ссылкам на профили, сайт определяется по адресу.
+- `recs/profile.py` — профиль вкуса: какие теги дочитываются, какие бросаются, сортировка «В планах».
+- `tests/` — тесты без сети, на сохранённых ответах.
+- `data/` — выгрузки и кеш, в git не попадают.
+
+**Команды:**
+```bash
+python -m pytest -q                      # или: python -m unittest
+python -m ingest <ссылка на профиль> ... # импорт списков в data/
+python -m ingest.mangalib https://mangalib.org/ru/user/<id> --out data
+```
+
+**Скиллы** лежат в `.claude/skills/`. Для этого проекта (сайт) обычно нужны: `web-landing`, `design-quality`, `emil-design-eng`, `find-animation-opportunities`, `remove-animations`, `review-animations`. Остальные (`mobile-expo`, `animate-expo`, `video-content`) — только по запросу, если появится мобилка или видео.
+
+**Облако.** Часть общих правил ниже написана под Windows и локальные MCP (Figma, Mobbin, Paper, Vercel, Agentation, Craft, App Store Connect и т.д.). В облачной сессии (claude.ai/code) их может не быть: тогда работай без них и прямо пиши, что не проверено. Пути вида `~/.claude/AGENTS.md` в облаке не существуют: общие правила подключены прямо сюда.
+
+Правила проекта выше важнее общих правил ниже.
+
+---
+
 # AGENTS.md — общие правила для всех проектов
 
 > Лежит в `~/.claude/AGENTS.md`, подключается из `~/.claude/CLAUDE.md` строкой `@AGENTS.md`.
