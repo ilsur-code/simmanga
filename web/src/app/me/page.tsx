@@ -106,6 +106,7 @@ export default function MePage() {
         )}
         {done && (
           <>
+            <div className="flex flex-col gap-6 md:grid md:grid-cols-2 md:items-start">
             <TasteCard summary={done.summary} />
             <section className="flex flex-col gap-2">
               <h2 className="text-lg font-semibold">Мои списки</h2>
@@ -134,6 +135,7 @@ export default function MePage() {
                 </details>
               ))}
             </section>
+            </div>
           </>
         )}
         <section className="flex flex-col gap-2">

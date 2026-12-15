@@ -94,7 +94,7 @@ export function Btn({
 /** Пустой результат и ошибка: смайлик, заголовок, текст, действия. */
 export function StateScreen({ face, tone = "mu", title, text, children }: { face: string; tone?: "mu" | "err"; title: string; text: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 py-16 text-center">
+    <div className="col-span-full mx-auto flex max-w-md flex-1 flex-col items-center justify-center gap-4 px-8 py-16 text-center">
       <span className={clsx("text-[32px] leading-10 font-semibold whitespace-nowrap", tone === "err" ? "text-err" : "text-mu")} aria-hidden>
         {face}
       </span>
