@@ -106,6 +106,47 @@ class UsersTest(unittest.TestCase):
             self.assertEqual(users.status("mangalib:1")["stage"], "done")
 
 
+class FeedTest(unittest.TestCase):
+    def test_gems_are_rare_and_well_rated_and_library_is_skipped(self):
+        seed = media("1--seed", "Семя", tags=["Драма"])
+        gem = media("2--gem", "Жемчужина", tags=["Драма"], rating="9.2") | {"rating": {"average": "9.2", "votes": 300}}
+        hit = media("3--hit", "Хит", tags=["Драма"], rating="9.5") | {"rating": {"average": "9.5", "votes": 90000}}
+        owned = media("4--owned", "Уже есть")
+        client = FakeClient(
+            {m["slug_url"]: m for m in (seed, gem, hit, owned)},
+            {"1--seed": [link(gem, "По сюжету", 5), link(hit, "По жанрам", 50), link(owned, "По жанрам", 9)]},
+        )
+        user = {"seeds": [{"slug": "1--seed", "title": "Семя"}], "library": {"4--owned": "planned"}, "weights": {"Драма": 0.3}}
+        data = service.feed(lambda: client, user)
+        self.assertEqual({e["slug"] for e in data["for_you"]}, {"2--gem", "3--hit"})
+        self.assertEqual([e["slug"] for e in data["gems"]], ["2--gem"])
+        self.assertEqual(data["swipe"][0]["slug"], "3--hit")
+        self.assertEqual(data["for_you"][0]["because"], ["Семя"])
+        self.assertNotIn("_votes", data["for_you"][0])
+
+
+class CollectionsTest(unittest.TestCase):
+    def test_skips_adult_and_small_and_dedupes_items(self):
+        items = [{"item_type": "manga", "related": media(f"{i}--t", f"T{i}")} for i in range(5)]
+        pages = {
+            "page=1": {"data": [
+                {"id": 1, "name": " Хорошая ", "type": "titles", "votes": {"up": 10, "down": 0}},
+                {"id": 2, "name": "18+", "type": "titles", "adult": True, "votes": {"up": 99, "down": 0}},
+                {"id": 3, "name": "Мало", "type": "titles", "votes": {"up": 5, "down": 0}},
+                {"id": 4, "name": "Персонажи", "type": "character", "votes": {"up": 50, "down": 0}},
+            ]},
+            "collections/1": {"data": {"blocks": [{"items": items}, {"items": items[:2]}]}},
+            "collections/3": {"data": {"blocks": [{"items": items[:2]}]}},
+        }
+
+        def fetch(url):
+            return next((v for k, v in pages.items() if url.endswith(k) or f"{k}" in url), {"data": []})
+
+        found = service.collections(fetch)
+        self.assertEqual([c["name"] for c in found], ["Хорошая"])
+        self.assertEqual(found[0]["count"], 5)
+
+
 class CoverTest(unittest.TestCase):
     def test_takes_shikimori_cover_only_for_matching_name(self):
         found = [

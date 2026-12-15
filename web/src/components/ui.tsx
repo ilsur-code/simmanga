@@ -7,15 +7,18 @@ import type { ReactNode } from "react";
 
 /** Обложка с MangaLib. Грузится браузером напрямую (без своего сервера-посредника);
  *  если CDN не отдал картинку, показываем плашку с первой буквой названия. */
-export function Cover({ src, alt, name, w, h, className }: { src?: string | null; alt: string; name?: string; w: number; h: number; className?: string }) {
+export function Cover({
+  src, alt, name, w = 0, h = 0, fill, className, style,
+}: { src?: string | null; alt: string; name?: string; w?: number; h?: number; fill?: boolean; className?: string; style?: React.CSSProperties }) {
   const [failed, setFailed] = useState(false);
+  const box = fill ? { width: "100%", height: "100%" } : { width: w, height: h };
   if (!src || failed)
     return (
       <span
         role={alt ? "img" : undefined}
         aria-label={alt || undefined}
         className={clsx("flex shrink-0 items-center justify-center rounded-lg bg-s2 font-semibold text-mu", className)}
-        style={{ width: w, height: h, fontSize: Math.max(12, Math.round(w / 3)) }}
+        style={{ ...box, fontSize: fill ? 28 : Math.max(12, Math.round(w / 3)), ...style }}
       >
         {(alt || name || "").trim().charAt(0).toUpperCase()}
       </span>
@@ -25,14 +28,14 @@ export function Cover({ src, alt, name, w, h, className }: { src?: string | null
     <img
       src={src}
       alt={alt}
-      width={w}
-      height={h}
+      width={fill ? undefined : w}
+      height={fill ? undefined : h}
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={clsx("shrink-0 rounded-lg bg-s2 object-cover", className)}
-      style={{ width: w, height: h }}
+      style={{ ...box, ...style }}
     />
   );
 }

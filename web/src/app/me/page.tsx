@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { RefreshCw, User } from "lucide-react";
+import { ChevronRight, RefreshCw, User } from "lucide-react";
 import { ProfileProgress } from "@/components/ProfileProgress";
 import { Btn, Cover, Header } from "@/components/ui";
 import { api, ApiError, STATUS_LABEL } from "@/lib/api";
@@ -66,7 +66,7 @@ export default function MePage() {
           </label>
           {err && <p className="text-sm text-err" role="alert">{err}</p>}
           <Btn type="submit" disabled={busy || !url.trim()}>{busy ? "Подключаем…" : "Привязать"}</Btn>
-          <p className="text-[13px] text-mu">Shikimori, AniList и MyAnimeList добавим следующим шагом.</p>
+          <Link href="/me/profiles" className="text-[13px] text-mu">Shikimori, AniList и MyAnimeList добавим следующим шагом <span className="text-ac">›</span></Link>
         </form>
       </>
     );
@@ -99,6 +99,13 @@ export default function MePage() {
             <Btn onClick={() => link(id)}>Загрузить</Btn>
           </div>
         )}
+        <Link href="/me/profiles" className="press flex min-h-14 items-center gap-3 rounded-2xl bg-s1 px-4">
+          <span className="flex-1">
+            <span className="block text-[15px] font-semibold">Профили</span>
+            <span className="block text-[13px] text-mu">MangaLib привязан · Shikimori, AniList, MAL скоро</span>
+          </span>
+          <ChevronRight size={20} className="text-mu" aria-hidden />
+        </Link>
         {done?.demo && (
           <p className="rounded-2xl border border-ac/40 p-4 text-[13px] text-mu">
             <span className="font-semibold text-tx">Это демо.</span> Сайт показывает сохранённые данные профиля {id}: подборки, похожее и страницы тайтлов только для них. Поиск ищет внутри этого снимка.

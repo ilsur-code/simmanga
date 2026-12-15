@@ -78,3 +78,18 @@ export const STATUS_LABEL: Record<string, string> = {
   dropped: "Брошено",
   favorite: "Любимое",
 };
+
+export type FeedItem = Card & { tags: string[]; because: string[]; match?: Match };
+export type CollectionBrief = {
+  id: number;
+  name: string;
+  description?: string | null;
+  count: number;
+  likes: number;
+  views?: number | null;
+  spoiler: boolean;
+  url: string;
+  covers: Card[];
+  slugs: string[];
+};
+export type Collection = Omit<CollectionBrief, "covers" | "slugs"> & { items: Card[] };

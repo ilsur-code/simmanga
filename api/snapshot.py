@@ -18,6 +18,7 @@ from api.main import app, covers
 
 OUT = Path("web/src/demo/data.json")
 EXTRA = ["293--vinland-saga", "31604--sousou-no-frieren"]
+DEMO_COLLECTION_ITEMS = 24  # в демо из каждой коллекции берём начало, чтобы снимок был лёгким
 
 
 def main(user: str) -> int:
@@ -31,16 +32,26 @@ def main(user: str) -> int:
     if not profile or profile.get("stage") != "done":
         print("Профиль не загружен: сначала привяжи его на сайте", file=sys.stderr)
         return 1
+    feed = {kind: get(f"/feed?kind={kind}&user={user}") for kind in ("for_you", "gems", "swipe")}
+    collections = get("/collections")
+    collection = {}
+    for c in collections["items"]:
+        full = get(f"/collection/{c['id']}")
+        collection[str(c["id"])] = full | {"items": full["items"][:DEMO_COLLECTION_ITEMS]}
     lists = profile["lists"]
     roots = [t["slug"] for t in (lists["reading"] + lists["completed"])[:4]]
     roots += [p["slug"] for p in profile["picks"]] + EXTRA
+    feed_slugs = [i["slug"] for r in feed.values() for i in r["items"]]
     similar, titles = {}, {}
     for slug in dict.fromkeys(roots):
         print("похожее", slug, file=sys.stderr)
         similar[slug] = get(f"/similar/{slug}?user={user}")
-    for slug in dict.fromkeys(roots + [i["slug"] for r in similar.values() if r for i in r["items"]]):
+    for slug in dict.fromkeys(roots + feed_slugs + [i["slug"] for r in similar.values() if r for i in r["items"]]):
         titles[slug] = get(f"/title/{slug}?user={user}")
-    data = {"user": user, "profile": profile, "similar": similar, "title": {k: v for k, v in titles.items() if v}}
+    data = {
+        "user": user, "profile": profile, "similar": similar, "title": {k: v for k, v in titles.items() if v},
+        "feed": feed, "collections": collections, "collection": collection,
+    }
 
     def fix(node):
         if isinstance(node, dict):
@@ -58,7 +69,7 @@ def main(user: str) -> int:
     fix(data)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"{OUT}: {len(similar)} похожих, {len(data['title'])} тайтлов, {OUT.stat().st_size // 1024} КБ", file=sys.stderr)
+    print(f"{OUT}: {len(collection)} коллекций, {len(similar)} похожих, {len(data['title'])} тайтлов, {OUT.stat().st_size // 1024} КБ", file=sys.stderr)
     return 0
 
 

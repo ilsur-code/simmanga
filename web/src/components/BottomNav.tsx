@@ -6,7 +6,7 @@ import clsx from "clsx";
 
 export const TABS = [
   { href: "/", label: "Похожее", icon: Search, match: (p: string) => p === "/" || p.startsWith("/similar") || p.startsWith("/title") },
-  { href: "/feed", label: "Лента", icon: LayoutGrid, match: (p: string) => p.startsWith("/feed") },
+  { href: "/feed", label: "Лента", icon: LayoutGrid, match: (p: string) => p.startsWith("/feed") || p.startsWith("/collection") },
   { href: "/games", label: "Игры", icon: GalleryHorizontalEnd, match: (p: string) => p.startsWith("/games") },
   { href: "/me", label: "Я", icon: User, match: (p: string) => p.startsWith("/me") },
 ];
