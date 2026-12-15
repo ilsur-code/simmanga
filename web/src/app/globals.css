@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+/* Токены из макетов: docs/decisions.md, раздел «Дизайн» */
+@theme inline {
+  --color-bg: #0b0c0f;
+  --color-s1: #15171c;
+  --color-s2: #1e2128;
+  --color-bd: #2a2e37;
+  --color-tx: #f2f3f5;
+  --color-mu: #a0a6b2;
+  --color-ac: #ff7a2f;
+  --color-act: #0b0c0f;
+  --color-ok: #5bd68a;
+  --color-err: #ff6b6b;
+  --font-sans: var(--font-geist-sans);
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+html {
+  color-scheme: dark;
+  background: var(--color-bg);
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-tx);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Нажатие: лёгкое сжатие */
+.press {
+  transition: transform 160ms var(--ease-out-quint), background-color 160ms var(--ease-out-quint);
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+/* Скелетон загрузки */
+.sk {
+  background: linear-gradient(90deg, var(--color-s1) 0%, var(--color-s2) 50%, var(--color-s1) 100%);
+  background-size: 200% 100%;
+  animation: sk 1.4s ease-in-out infinite;
+}
+@keyframes sk {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .press, .press:active { transition: none; transform: none; }
+  .sk { animation: none; }
+}
