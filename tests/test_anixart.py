@@ -170,7 +170,7 @@ class AnixartExportTest(unittest.TestCase):
         self.assertEqual(broken.rus_name, "Девочка, которая видит это")
         self.assertEqual(broken.status, "dropped")
         only_favourite = by_name["Dead Dead Demons Dededede Destruction (ONA)"]
-        self.assertEqual(only_favourite.status, "completed")
+        self.assertEqual(only_favourite.status, "planned")
 
     def test_not_an_export(self):
         self.path.write_text("a,b\n1,2\n", encoding="utf-8")

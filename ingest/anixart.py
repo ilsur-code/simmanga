@@ -177,8 +177,8 @@ EXPORT_STATUS = {
     "Просмотрено": "completed",
     "Отложено": "on_hold",
     "Брошено": "dropped",
-    # Только в избранном, без списка. Избранное = понравилось, считаем как просмотренное.
-    "Не смотрю": "completed",
+    # Только в избранном, без списка. В Anixart избранное = «хочу посмотреть».
+    "Не смотрю": "planned",
 }
 NO_VALUE = {"", "Не указаны", "Не оценено", "[УДАЛЕНО]"}
 
@@ -211,7 +211,7 @@ def read_export(path: Path) -> list[Entry]:
                 kind="anime",
                 name=original if original not in NO_VALUE else rus,
                 rus_name=rus if rus not in NO_VALUE else None,
-                status=EXPORT_STATUS.get(status, "completed" if fav == "Добавлено" else "planned"),
+                status=EXPORT_STATUS.get(status, "planned"),
                 score=float(int(match.group(1)) * 2) if match else None,
                 favorite=fav == "Добавлено",
                 details_missing=True,
