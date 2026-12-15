@@ -2,11 +2,13 @@
 
 Сервис рекомендаций манги, манхвы и маньхуа: берёт списки пользователя с MangaLib и других сайтов и подбирает, что почитать. Подробности и примеры запуска — в `README.md`.
 
-**Стек:** Python 3.10+, только стандартная библиотека (сторонних зависимостей нет). Тесты на `unittest`, запускаются и через `pytest`.
+**Стек:** Python 3.10+, ядро (`ingest/`, `recs/`, `api/service.py`) только на стандартной библиотеке. HTTP API — FastAPI (`api/requirements.txt`). Сайт — Next.js 16 + TypeScript + Tailwind 4 в `web/`. Тесты на `unittest`, запускаются и через `pytest`.
 
 **Структура:**
 - `ingest/` — импорт списков. `mangalib.py` (сеть Lib: MangaLib, SlashLib, HentaiLib, RanobeLib), `shikimori.py`, `anilist.py`, `mal.py` (нужен `MAL_CLIENT_ID` в окружении). `common.py` — общий формат `Entry`, HTTP-клиент, сохранение. `__main__.py` — импорт по ссылкам на профили, сайт определяется по адресу.
 - `recs/profile.py` — профиль вкуса: какие теги дочитываются, какие бросаются, сортировка «В планах».
+- `api/` — API для сайта: `service.py` (поиск, похожие с метчем, карточка тайтла, импорт профиля, «10 для тебя»), `main.py` (FastAPI). Профили пользователей — `data/users/`.
+- `web/` — мобильный сайт (Next.js, App Router). Ходит в API через `/api/*` (rewrites в `web/next.config.ts`, адрес API в `API_URL`). Без `API_URL` — демо-режим на снимке `web/src/demo/data.json`. PostHog включается ключом `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`.
 - `tests/` — тесты без сети, на сохранённых ответах.
 - `data/` — выгрузки и кеш, в git не попадают.
 
@@ -15,7 +17,13 @@
 python -m pytest -q                      # или: python -m unittest
 python -m ingest <ссылка на профиль> ... # импорт списков в data/
 python -m ingest.mangalib https://mangalib.org/ru/user/<id> --out data
+pip install -r api/requirements.txt && uvicorn api.main:app --port 8000   # API
+cd web && npm install && npm run dev                                   # сайт на :3000
+cd web && npm run lint && npm run build                                # проверка сайта
+python -m api.snapshot mangalib:<id>   # снимок данных для демо (web/src/demo/data.json), API должен знать профиль
 ```
+
+**Документы:** `docs/workbench.md` (текущая работа), `docs/features.md` (функции и статус), `docs/decisions.md` (решения).
 
 **Скиллы** лежат в `.claude/skills/`. Для этого проекта (сайт) обычно нужны: `web-landing`, `design-quality`, `emil-design-eng`, `find-animation-opportunities`, `remove-animations`, `review-animations`. Остальные (`mobile-expo`, `animate-expo`, `video-content`) — только по запросу, если появится мобилка или видео.
 
