@@ -23,7 +23,7 @@ cd web && npm run lint && npm run build                                # про�
 python -m api.snapshot mangalib:<id>   # снимок данных для демо (web/src/demo/data.json), API должен знать профиль
 ```
 
-**Документы:** `docs/workbench.md` (текущая работа), `docs/features.md` (функции и статус), `docs/decisions.md` (решения).
+**Документы:** `docs/PROJECT_CONTEXT.md` (вся история проекта: идея, что сделано, монетизация, планы — читать первым в новой среде), `docs/workbench.md` (текущая работа), `docs/features.md` (функции и статус), `docs/decisions.md` (решения).
 
 **Скиллы** лежат в `.claude/skills/`. Для этого проекта (сайт) обычно нужны: `web-landing`, `design-quality`, `emil-design-eng`, `find-animation-opportunities`, `remove-animations`, `review-animations`. Остальные (`mobile-expo`, `animate-expo`, `video-content`) — только по запросу, если появится мобилка или видео.
 
